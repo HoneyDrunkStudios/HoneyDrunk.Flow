@@ -95,6 +95,7 @@ public sealed class MappingTests : IDisposable
         [
             Step("reserve", null),
             Step("charge", Json("{}")),
+            Step("audit", Nested(32)),
             Step("ship", Json("""{"note":"Zoë – 荷物 ✓","lines":[{"sku":"A-1","tags":["x","y"]},[1,2.50,null,true]]}"""), compensated: true),
         ];
 
@@ -112,7 +113,7 @@ public sealed class MappingTests : IDisposable
         }
 
         using var document = JsonDocument.Parse(text);
-        var third = document.RootElement[2];
+        var third = document.RootElement[3];
         Assert.Equal(JsonValueKind.Object, third.GetProperty("output").ValueKind);
         Assert.Equal("2026-12-01T09:01:00.0000000Z", third.GetProperty("completedAt").GetString());
         Assert.Equal("2026-12-01T09:02:00.0000000Z", third.GetProperty("compensatedAt").GetString());
@@ -157,6 +158,9 @@ public sealed class MappingTests : IDisposable
 
     /// <inheritdoc />
     public void Dispose() => this.database.Dispose();
+
+    private static JsonElement Nested(int depth) =>
+        Json(string.Concat(Enumerable.Repeat("{\"a\":", depth - 1)) + "{}" + new string('}', depth - 1));
 
     private static IModel Design(FlowDbContext context) => context.GetService<IDesignTimeModel>().Model;
 

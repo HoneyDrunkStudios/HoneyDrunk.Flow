@@ -54,7 +54,24 @@ public sealed class StatementTests : IDisposable
 
         Assert.Empty(failure.Entries);
         Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", failure.ToString(), StringComparison.Ordinal);
-        Assert.IsType<FaultyDatabase>(failure.InnerException);
+        Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", failure.InnerException!.ToString(), StringComparison.Ordinal);
+        Assert.Contains(nameof(FaultyDatabase), failure.InnerException.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A refused insert that is not a key violation answers false while a row with that id exists, and changes nothing.</summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_refused_insert_while_the_id_exists_answers_false()
+    {
+        var stored = Instance(input: Json("""{"n":1}"""));
+        await this.database.CreateState().TryCreateAsync(stored);
+
+        var created = await this.database.CreateState(new Failing()).TryCreateAsync(Instance(input: Json("""{"n":2}"""), workflowName: "other-flow"));
+
+        Assert.False(created);
+        var found = await this.database.CreateState().FindAsync("order:42");
+        Assert.Equal("order-fulfilment", found!.WorkflowName);
+        Assert.Equal("""{"n":1}""", found.Input!.Value.GetRawText());
     }
 
     /// <summary>A stored status word that is not one of the eight is refused naming the column, not the value.</summary>
@@ -82,7 +99,7 @@ public sealed class StatementTests : IDisposable
     private sealed class FaultyDatabase : DbException
     {
         public FaultyDatabase()
-            : base("The database refused the statement.")
+            : base("The database refused the statement near PRIVATE-SENTINEL-7f3a.")
         {
         }
     }

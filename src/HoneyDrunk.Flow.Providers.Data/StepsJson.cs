@@ -17,6 +17,13 @@ internal static class StepsJson
     /// <summary>The most bytes, in UTF-8, the written text may take.</summary>
     internal const int MaxBytes = 524_288;
 
+    /// <summary>
+    /// The parse limit for stored text. A payload nests at most <see cref="FlowLimits.MaxPayloadDepth"/> levels and
+    /// is stored inside a step object inside the steps array, so two more levels are needed; the rest is headroom
+    /// so that a limit raised by a later contract version still reads what an earlier one stored.
+    /// </summary>
+    internal static readonly JsonDocumentOptions ParseOptions = new() { MaxDepth = FlowLimits.MaxPayloadDepth + 8 };
+
     private const string Name = "name";
     private const string ExecutionId = "executionId";
     private const string Output = "output";
@@ -88,7 +95,7 @@ internal static class StepsJson
         ArgumentNullException.ThrowIfNull(json);
         try
         {
-            using var document = JsonDocument.Parse(json);
+            using var document = JsonDocument.Parse(json, ParseOptions);
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Array)
             {

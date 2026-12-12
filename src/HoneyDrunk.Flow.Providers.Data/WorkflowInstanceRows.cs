@@ -77,7 +77,7 @@ internal static class WorkflowInstanceRows
 
         try
         {
-            using var document = JsonDocument.Parse(inputJson);
+            using var document = JsonDocument.Parse(inputJson, StepsJson.ParseOptions);
             return document.RootElement.ValueKind == JsonValueKind.Object
                 ? document.RootElement.Clone()
                 : throw new InvalidOperationException("The stored InputJson column of a workflow instance is not a JSON object.");

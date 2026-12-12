@@ -57,15 +57,18 @@ internal sealed partial class WorkflowDataService
         }
         catch (DbUpdateException error)
         {
-            // A refused insert is a taken id when the row is there; the key is the provider-neutral witness. Any
-            // other refusal is re-thrown without the entity Entity Framework attached to it.
-            context.ChangeTracker.Clear();
-            if (await context.Instances.AsNoTracking().AnyAsync(candidate => candidate.Id == toStore.InstanceId, cancellationToken).ConfigureAwait(false))
+            // The key is the provider-neutral witness: a refused insert answers false when a row with that id
+            // exists, because "false" means exactly that. The package names no database driver, so it cannot
+            // tell a key violation from another refusal while the row is there. The read uses a fresh context,
+            // since the failed one may be unusable. Any other refusal is re-thrown with a fixed message and
+            // without the entity or the database's own text, which can quote a value.
+            await using var fresh = await this.contexts.CreateDbContextAsync(cancellationToken).ConfigureAwait(false);
+            if (await fresh.Instances.AsNoTracking().AnyAsync(candidate => candidate.Id == toStore.InstanceId, cancellationToken).ConfigureAwait(false))
             {
                 return false;
             }
 
-            throw new DbUpdateException(error.Message, error.InnerException);
+            throw new DbUpdateException("The workflow instance could not be stored.", DatabaseRefusalException.From(error.InnerException));
         }
     }
 

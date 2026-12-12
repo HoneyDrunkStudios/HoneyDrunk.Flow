@@ -36,6 +36,10 @@ The package ships no migrations. `Database.EnsureCreated()` is for tests only. T
 - **Explicit encodings.** The status is stored through an explicit mapping of the eight words, and the completed steps through an explicit JSON mapping with fixed property names, so a rename in code cannot change stored data. An output is stored as the JSON object itself; instants are round-trip ISO 8601 in UTC. Stored text that is not the expected shape throws `InvalidOperationException` naming the column and never repeating the content. The steps text is bounded at 524,288 bytes in UTF-8.
 - **No payload in logs or exceptions.** The package has no logger and starts no activity (the runtime wraps it). A context configured with `EnableSensitiveDataLogging` is refused with `InvalidOperationException`, because Entity Framework would then write inputs and step outputs into logs. No message it makes carries an input or an output.
 
+## With a retrying execution strategy
+
+With `EnableRetryOnFailure`, a statement whose first attempt committed but whose acknowledgement was lost is run again. A create answers `false` in that case although this caller wrote the row: a refused insert answers `false` whenever a row with that id exists, because this package names no database driver and so cannot tell a key violation from another refusal while the row is there. The engine then returns that instance's snapshot without running it, and a later resume runs it. A save whose first attempt committed answers `false` the same way, and the caller sees a `WorkflowConflictException`; the stored state is the saved one. Both follow from the one-call-per-instance duty and lose no data. A refused create with no row stored propagates as a `DbUpdateException` with a fixed message and no entity; its inner exception names the database exception's type and error code, never its text, which can quote a value.
+
 ## Notes for hosts
 
 - **One engine call per instance at a time is the host's duty.** A second call on the same instance loses the compare-and-set and throws `WorkflowConflictException`.
