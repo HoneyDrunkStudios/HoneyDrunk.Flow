@@ -26,6 +26,8 @@ A step that fails, or throws (code `step_threw`), is executed again after its re
 
 ## Registration
 
+The host registers Kernel's telemetry (`services.AddHoneyDrunkNode(...).AddTelemetry()` gives `ITelemetryActivityFactory`) and logging (`services.AddLogging()`, or any `ILogger<>` registration), then the state provider and the runtime:
+
 ```csharp
 services.AddHoneyDrunkFlow<InMemoryWorkflowState>();
 ```

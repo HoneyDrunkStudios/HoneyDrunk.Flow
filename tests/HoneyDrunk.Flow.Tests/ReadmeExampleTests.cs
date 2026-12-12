@@ -4,6 +4,7 @@ using HoneyDrunk.Kernel.Abstractions.Telemetry;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Text.RegularExpressions;
 using Xunit;
 
 namespace HoneyDrunk.Flow.Tests;
@@ -38,6 +39,29 @@ public sealed class ReadmeExampleTests
         Assert.Equal("charge", resting.CurrentStep);
         Assert.Equal("awaiting_payment", resting.Code);
         Assert.Equal(WorkflowStatus.Completed, done.Status);
+    }
+
+    /// <summary>Every code line of the README's example block is a line of this file, so the two cannot drift apart.</summary>
+    [Fact]
+    public void The_README_example_is_the_code_in_this_file()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Join(root.FullName, "HoneyDrunk.Flow.slnx")))
+        {
+            root = root.Parent ?? throw new InvalidOperationException("The repository root was not found.");
+        }
+
+        var readme = File.ReadAllText(Path.Join(root.FullName, "README.md"));
+        var block = Regex.Match(readme, @"## An example.*?```csharp\r?\n(.*?)```", RegexOptions.Singleline).Groups[1].Value;
+        var ours = File.ReadAllLines(Path.Join(root.FullName, "tests", "HoneyDrunk.Flow.Tests", "ReadmeExampleTests.cs"))
+            .Select(line => line.Trim().Replace("private ", string.Empty, StringComparison.Ordinal)).ToHashSet(StringComparer.Ordinal);
+        var shown = block.Split('\n')
+            .Select(line => Regex.Replace(line, @"\s*//.*$", string.Empty).Trim())
+            .Where(line => line.Length > 0 && line != "{" && line != "}")
+            .ToArray();
+
+        Assert.True(shown.Length >= 14, "The README example block was not found.");
+        Assert.All(shown, line => Assert.Contains(line, ours));
     }
 
     private sealed class OrderFulfilment : IWorkflow

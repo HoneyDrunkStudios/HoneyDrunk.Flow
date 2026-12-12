@@ -6,9 +6,9 @@ namespace HoneyDrunk.Flow.Providers.Data;
 /// A durable <see cref="IWorkflowState"/> over HoneyDrunk.Data's Entity Framework layer. Workflow instances
 /// survive a restart and are shared by every host on one database. Each call opens a context of its own and
 /// tracks nothing. A save is one conditional <c>UPDATE</c> that never loads the row first; a create is one insert
-/// that answers false when the row with that id exists (read back by key). It gives the same answers as the in-memory provider. It starts no
-/// activity and logs nothing (the runtime wraps it), and no exception or message it makes carries an instance's
-/// input or a step's output.
+/// (a refused one is followed by one read by key) that answers false when the row with that id exists. It gives
+/// the same answers as the in-memory provider. It starts no activity and logs nothing (the runtime wraps it), and
+/// no exception or message it makes carries an instance's input or a step's output.
 /// </summary>
 /// <remarks>
 /// Register it with <c>AddFlowDataProvider</c> and compose it behind the HoneyDrunk.Flow runtime with

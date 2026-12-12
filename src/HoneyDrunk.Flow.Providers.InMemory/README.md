@@ -2,7 +2,7 @@
 
 A thread-safe, in-memory `IWorkflowState` for tests and local development. State is held under one lock and lost with the process. Not for production composition.
 
-Compose it behind the runtime with the `AddHoneyDrunkFlow<TState>` registration of the `HoneyDrunk.Flow` package:
+Compose it behind the runtime with the `AddHoneyDrunkFlow<TState>` registration of the `HoneyDrunk.Flow` package. The host still registers Kernel's `ITelemetryActivityFactory` and an `ILogger<>`, which the engine needs and the registration does not supply:
 
 ```csharp
 services.AddHoneyDrunkFlow<InMemoryWorkflowState>();

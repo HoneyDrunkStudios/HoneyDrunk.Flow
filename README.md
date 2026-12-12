@@ -34,26 +34,27 @@ sealed class OrderStep(string name, string? waitsFor = null) : IWorkflowStep
     public Task<StepResult> ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
         Task.FromResult(waitsFor is not null && context.Signal is null ? StepResult.Waiting(waitsFor) : StepResult.Completed());
 }
-// With services.AddHoneyDrunkFlow<InMemoryWorkflowState>() registered:
+// With the services of "Host composition" below registered, in-memory state included:
 var engine = scope.ServiceProvider.GetRequiredService<IWorkflowEngine>();
 var workflow = new OrderFulfilment();
 var resting = await engine.StartAsync(workflow, new WorkflowStart("order:42", null, "corr-1"));   // Waiting at "charge", code "awaiting_payment"
 var done = await engine.ResumeAsync(workflow, "order:42", new WorkflowSignal("payment-received")); // Completed
 ```
 
-`tests/HoneyDrunk.Flow.Tests/ReadmeExampleTests.cs` runs this code on the in-memory provider, so the example cannot drift from the API.
+`tests/HoneyDrunk.Flow.Tests/ReadmeExampleTests.cs` runs this code on the in-memory provider and fails when a line of the example above is missing from the test, so the example cannot drift from the API.
 
 ## Host composition
 
-A host registers a state provider and the runtime, and supplies Kernel's telemetry and logging:
+The engine needs two things from the host: Kernel's `ITelemetryActivityFactory` and an `ILogger<>`. `AddHoneyDrunkFlow<TState>()` registers neither, and `IWorkflowEngine` cannot be resolved without them. A host registers them, a state provider and the runtime:
 
 ```csharp
 services.AddHoneyDrunkNode(...).AddTelemetry();   // Kernel: ITelemetryActivityFactory
+services.AddLogging();                            // any registration of ILogger<> works
 services.AddFlowDataProvider(options => options.UseSqlServer(connection, sql => sql.EnableRetryOnFailure()));
 services.AddHoneyDrunkFlow<DataWorkflowState>();
 ```
 
-`IWorkflowEngine` is scoped; resolve it from a scope. For tests and local development, `services.AddHoneyDrunkFlow<InMemoryWorkflowState>()` replaces the first two lines. The runtime README lists what each engine call does; the Data provider README holds the table, the SQL Server scripts and the concurrency behaviour.
+`IWorkflowEngine` is scoped; resolve it from a scope. For tests and local development the in-memory setup drops only the `AddFlowDataProvider(...)` line and registers `services.AddHoneyDrunkFlow<InMemoryWorkflowState>()` in place of the last one; the telemetry and logging registrations stay. The example's test registers a recording `ITelemetryActivityFactory` and `NullLogger<>` in their place. The runtime README lists what each engine call does; the Data provider README holds the table, the SQL Server scripts and the concurrency behaviour.
 
 A host that runs outside an HTTP request (a job or worker) needs Kernel's scoped grid-context accessor in place of its default, and a context set around each engine call, because Kernel's default accessor reads the current request.
 

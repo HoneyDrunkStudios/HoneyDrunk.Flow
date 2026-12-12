@@ -36,7 +36,7 @@ Each file is a series of batches separated by `GO`. The Entity Framework model i
 
 ## What it guarantees
 
-- **One call, one statement.** A find is one query by key. A create is one insert. A save is one `UPDATE ... WHERE Id = @id AND Revision = @expected` that sets every mutable column and never loads the row first; it answers whether a row changed. A delete is one `DELETE` by key. A context is opened per call, nothing stays tracked, and every query is untracked.
+- **One call, one statement.** A find is one query by key. A create is one insert; a refused insert is followed by one read by key on a fresh context. A save is one `UPDATE ... WHERE Id = @id AND Revision = @expected` that sets every mutable column and never loads the row first; it answers whether a row changed. A delete is one `DELETE` by key. A context is opened per call, nothing stays tracked, and every query is untracked.
 - **Taken ids and lost races answer false.** A create whose insert is refused answers `false` when the row with that id exists (it is read back by key, so the check is the same on every database); any other failure propagates, as a `DbUpdateException` that carries no entity. A save whose revision is no longer stored answers `false`. A save that changes the workflow name, the workflow version or the creation instant throws `ArgumentException`, as the in-memory provider does.
 - **Explicit encodings.** The status is stored through an explicit mapping of the eight words, and the completed steps through an explicit JSON mapping with fixed property names, so a rename in code cannot change stored data. An output is stored as the JSON object itself; instants are round-trip ISO 8601 in UTC. Stored text that is not the expected shape throws `InvalidOperationException` naming the column and never repeating the content. The steps text is bounded at 524,288 bytes in UTF-8.
 - **No payload in logs or exceptions.** The package has no logger and starts no activity (the runtime wraps it). A context configured with `EnableSensitiveDataLogging` is refused with `InvalidOperationException`, because Entity Framework would then write inputs and step outputs into logs. No message it makes carries an input or an output.
@@ -61,7 +61,7 @@ With `EnableRetryOnFailure`, a statement whose first attempt committed but whose
 ```
 sqllocaldb create FlowProviderTests -s
 set HONEYDRUNK_FLOW_TEST_SQLSERVER=Server=(localdb)\FlowProviderTests;Integrated Security=true;Encrypt=false
-dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release
+dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release -- RunConfiguration.TreatNoTestsAsError=true
 ```
 
-The connection string must name no database: each test creates its own and drops it. The `SQL Server (Data provider)` workflow runs this lane on pull requests that touch the provider, and fails when it discovers no test (`-- RunConfiguration.TreatNoTestsAsError=true`).
+The connection string must name no database: each test creates its own and drops it. The `SQL Server (Data provider)` workflow runs this lane on pull requests that touch the provider. The trailing `-- RunConfiguration.TreatNoTestsAsError=true` makes a run that discovers no test fail instead of passing; the workflow uses it too.

@@ -62,9 +62,10 @@ internal sealed class SqlServerDatabase : IDisposable
             {
                 this.Dispose();
             }
-            catch (SqlException)
+            catch (SqlException leak)
             {
-                // The database is a throwaway with a unique name; the deploy's exception is rethrown below.
+                // The deploy's exception is rethrown below; leave a trace of the database that may remain.
+                Console.Error.WriteLine($"Scratch database {this.name} may not have been dropped (SQL error {leak.Number}).");
             }
 
             throw;

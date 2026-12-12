@@ -10,4 +10,4 @@
 - `FlowLimits`: the bounds each record checks in its constructor. A refusal names the parameter and never echoes the value.
 - `FlowRefusals` and `FlowCodes`: the refusal and failure codes.
 - Record text (`ToString()`) carries ids, names, codes and counts only, never an input, an output or a payload.
-- The contract-shape canary for `IWorkflowEngine`, `IWorkflow`, `IWorkflowStep` and `ICompensation`.
+- The contract-shape test for `IWorkflowEngine`, `IWorkflow`, `IWorkflowStep` and `ICompensation`.

@@ -6,9 +6,10 @@ namespace HoneyDrunk.Flow.Providers.Data;
 
 /// <summary>
 /// The queries and commands of the workflow table. Each call opens a context of its own from the factory and
-/// tracks nothing; a save is one conditional <c>UPDATE</c> that never loads the row first, a create is one insert,
-/// and a delete is one <c>DELETE</c> by key. It starts no activity and logs nothing, and no exception or message it
-/// makes carries an instance's input or a step's output.
+/// tracks nothing; a save is one conditional <c>UPDATE</c> that never loads the row first, a create is one insert
+/// (a refused one is followed by one read by key on a fresh context), and a delete is one <c>DELETE</c> by key. It
+/// starts no activity and logs nothing, and no exception or message it makes carries an instance's input or a
+/// step's output.
 /// </summary>
 internal sealed partial class WorkflowDataService
 {
