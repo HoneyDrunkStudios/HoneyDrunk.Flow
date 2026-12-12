@@ -6,6 +6,7 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/HoneyDrunk.Flow.Abstractions.Tests/HoneyDrunk.Flow.Abstractions.Tests.csproj" />
+    <Project Path="tests/HoneyDrunk.Flow.Canary/HoneyDrunk.Flow.Canary.csproj" />
     <Project Path="tests/HoneyDrunk.Flow.Tests/HoneyDrunk.Flow.Tests.csproj" />
     <Project Path="tests/HoneyDrunk.Flow.Providers.InMemory.Tests/HoneyDrunk.Flow.Providers.InMemory.Tests.csproj" />
   </Folder>
