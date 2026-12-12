@@ -15,13 +15,8 @@ public sealed class SchemaScriptTests
     public void The_scripts_are_declarative_so_a_database_project_can_carry_them()
     {
         var statements = new[] { "CREATE SCHEMA", "CREATE TABLE", "EXECUTE sp_addextendedproperty" };
-        foreach (var script in Scripts)
+        foreach (var lines in Scripts.Select(StatementLines))
         {
-            var lines = File.ReadAllLines(Path.Join(AppContext.BaseDirectory, "Sql", script))
-                .Select(line => line.Trim())
-                .Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal))
-                .ToArray();
-
             Assert.DoesNotContain(lines, line => line.StartsWith("IF ", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(lines, line => line.StartsWith("EXEC ", StringComparison.OrdinalIgnoreCase) || line.StartsWith("EXEC(", StringComparison.OrdinalIgnoreCase));
             Assert.DoesNotContain(lines, line => line.Contains("sp_executesql", StringComparison.OrdinalIgnoreCase));
@@ -30,4 +25,10 @@ public sealed class SchemaScriptTests
                 line => Assert.Contains(statements, statement => line.StartsWith(statement, StringComparison.Ordinal)));
         }
     }
+
+    private static string[] StatementLines(string script) =>
+        File.ReadAllLines(Path.Join(AppContext.BaseDirectory, "Sql", script))
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal))
+            .ToArray();
 }

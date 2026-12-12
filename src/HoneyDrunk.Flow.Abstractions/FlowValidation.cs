@@ -269,11 +269,13 @@ internal static partial class FlowValidation
         var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { MaxDepth = maxDepth });
         try
         {
+            var tokens = 0;
             while (reader.Read())
             {
+                tokens++;
             }
 
-            return true;
+            return tokens > 0;
         }
         catch (JsonException)
         {
