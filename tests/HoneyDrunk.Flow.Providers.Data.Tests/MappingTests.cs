@@ -124,19 +124,19 @@ public sealed class MappingTests : IDisposable
     /// <summary>A stored document that is not the expected shape throws without echoing its content.</summary>
     /// <param name="stored">The stored text.</param>
     [Theory]
-    [InlineData("not json PRIVATE-SENTINEL-7f3a")]
-    [InlineData("""{"name":"PRIVATE-SENTINEL-7f3a"}""")]
-    [InlineData("""["PRIVATE-SENTINEL-7f3a"]""")]
-    [InlineData("""[{"name":"reserve","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":"PRIVATE-SENTINEL-7f3a","completedAt":"2026-12-01T09:01:00.0000000Z","compensatedAt":null}]""")]
-    [InlineData("""[{"name":"reserve","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":null,"completedAt":"PRIVATE-SENTINEL-7f3a","compensatedAt":null}]""")]
-    [InlineData("""[{"name":"reserve","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":null,"completedAt":"2026-12-01T09:01:00.0000000Z","compensatedAt":null,"extra":"PRIVATE-SENTINEL-7f3a"}]""")]
-    [InlineData("""[{"name":"BAD NAME PRIVATE-SENTINEL-7f3a","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":null,"completedAt":"2026-12-01T09:01:00.0000000Z","compensatedAt":null}]""")]
+    [InlineData("not json FLOW-DATA-SENTINEL-6b2e")]
+    [InlineData("""{"name":"FLOW-DATA-SENTINEL-6b2e"}""")]
+    [InlineData("""["FLOW-DATA-SENTINEL-6b2e"]""")]
+    [InlineData("""[{"name":"reserve","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":"FLOW-DATA-SENTINEL-6b2e","completedAt":"2026-12-01T09:01:00.0000000Z","compensatedAt":null}]""")]
+    [InlineData("""[{"name":"reserve","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":null,"completedAt":"FLOW-DATA-SENTINEL-6b2e","compensatedAt":null}]""")]
+    [InlineData("""[{"name":"reserve","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":null,"completedAt":"2026-12-01T09:01:00.0000000Z","compensatedAt":null,"extra":"FLOW-DATA-SENTINEL-6b2e"}]""")]
+    [InlineData("""[{"name":"BAD NAME FLOW-DATA-SENTINEL-6b2e","executionId":"0190a1b2c3d47e5f8a9b0c1d2e3f4a5b","output":null,"completedAt":"2026-12-01T09:01:00.0000000Z","compensatedAt":null}]""")]
     public void A_stored_steps_document_of_the_wrong_shape_is_refused_without_its_content(string stored)
     {
         var refused = Assert.Throws<InvalidOperationException>(() => StepsJson.Read(stored));
 
         Assert.Contains("StepsJson", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", refused.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("FLOW-DATA-SENTINEL-6b2e", refused.ToString(), StringComparison.Ordinal);
     }
 
     /// <summary>The bound is 524,288 bytes; text past it is refused on write and nothing offered is echoed.</summary>
@@ -145,7 +145,7 @@ public sealed class MappingTests : IDisposable
     {
         // The records bound an output at 4,000 characters and a definition at 32 steps, so a real instance stays
         // far inside the column; the check is a backstop, tried here with a small limit.
-        StepRecord[] steps = [Step("reserve", Json("""{"v":"PRIVATE-SENTINEL-7f3a €"}""")), Step("charge", null)];
+        StepRecord[] steps = [Step("reserve", Json("""{"v":"FLOW-DATA-SENTINEL-6b2e €"}""")), Step("charge", null)];
         var size = System.Text.Encoding.UTF8.GetByteCount(StepsJson.Write(steps));
 
         var refused = Assert.Throws<ArgumentException>(() => StepsJson.Write(steps, size - 1));
@@ -153,7 +153,7 @@ public sealed class MappingTests : IDisposable
         Assert.Equal(524_288, StepsJson.MaxBytes);
         Assert.Equal(size, System.Text.Encoding.UTF8.GetByteCount(StepsJson.Write(steps, size)));
         Assert.Contains("524288", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", refused.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("FLOW-DATA-SENTINEL-6b2e", refused.ToString(), StringComparison.Ordinal);
     }
 
     /// <inheritdoc />

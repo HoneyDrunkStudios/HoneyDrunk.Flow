@@ -50,11 +50,11 @@ public sealed class StatementTests : IDisposable
         var state = this.database.CreateState(new Failing());
 
         var failure = await Assert.ThrowsAsync<Microsoft.EntityFrameworkCore.DbUpdateException>(
-            () => state.TryCreateAsync(Instance(input: Json("""{"secret":"PRIVATE-SENTINEL-7f3a"}"""))));
+            () => state.TryCreateAsync(Instance(input: Json("""{"secret":"FLOW-DATA-SENTINEL-6b2e"}"""))));
 
         Assert.Empty(failure.Entries);
-        Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", failure.ToString(), StringComparison.Ordinal);
-        Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", failure.InnerException!.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("FLOW-DATA-SENTINEL-6b2e", failure.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("FLOW-DATA-SENTINEL-6b2e", failure.InnerException!.ToString(), StringComparison.Ordinal);
         Assert.Contains(nameof(FaultyDatabase), failure.InnerException.Message, StringComparison.Ordinal);
     }
 
@@ -83,14 +83,14 @@ public sealed class StatementTests : IDisposable
         await using (var context = this.database.CreateContext())
         {
             var row = context.Instances.Single();
-            row.Status = "PRIVATE-SENTINEL-7f3a";
+            row.Status = "FLOW-DATA-SENTINEL-6b2e";
             await context.SaveChangesAsync();
         }
 
         var refused = await Assert.ThrowsAsync<InvalidOperationException>(() => this.database.CreateState().FindAsync("order:42"));
 
         Assert.Contains("Status", refused.Message, StringComparison.Ordinal);
-        Assert.DoesNotContain("PRIVATE-SENTINEL-7f3a", refused.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("FLOW-DATA-SENTINEL-6b2e", refused.ToString(), StringComparison.Ordinal);
     }
 
     /// <inheritdoc />
@@ -99,7 +99,7 @@ public sealed class StatementTests : IDisposable
     private sealed class FaultyDatabase : DbException
     {
         public FaultyDatabase()
-            : base("The database refused the statement near PRIVATE-SENTINEL-7f3a.")
+            : base("The database refused the statement near FLOW-DATA-SENTINEL-6b2e.")
         {
         }
     }

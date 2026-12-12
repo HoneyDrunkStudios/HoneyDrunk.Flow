@@ -6,6 +6,7 @@
   <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\src\HoneyDrunk.Flow.Providers.Data\HoneyDrunk.Flow.Providers.Data.csproj" />
+    <ProjectReference Include="..\..\src\HoneyDrunk.Flow\HoneyDrunk.Flow.csproj" />
     <ProjectReference Include="..\..\src\HoneyDrunk.Flow.Abstractions\HoneyDrunk.Flow.Abstractions.csproj" />
   </ItemGroup>
   <ItemGroup>
@@ -16,5 +17,7 @@
     <PackageReference Include="HoneyDrunk.Standards" Version="0.4.4" PrivateAssets="all" />
     <PackageReference Include="HoneyDrunk.Standards.Tests" Version="0.4.4" PrivateAssets="all" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
   </ItemGroup>
 </Project>

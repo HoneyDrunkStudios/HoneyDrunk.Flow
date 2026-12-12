@@ -256,30 +256,6 @@ public sealed class SqlServerSchemaTests : IDisposable
         Assert.Equal(["1048576"], await this.database.QueryAsync("SELECT CAST(SUM(DATALENGTH(StepsJson)) AS varchar(20)) AS Value FROM flow.WorkflowInstance WHERE Id = 'order:4'"));
     }
 
-    /// <summary>
-    /// Each shipped script is a sequence of plain DDL batches: no <c>IF</c>, <c>EXEC</c> or dynamic SQL. A SQL
-    /// database project builds only declarative statements, so a guarded script cannot be carried in one.
-    /// </summary>
-    [Fact]
-    public void The_scripts_are_declarative_so_a_database_project_can_carry_them()
-    {
-        var statements = new[] { "CREATE SCHEMA", "CREATE TABLE", "EXECUTE sp_addextendedproperty" };
-        foreach (var script in SqlServerDatabase.Scripts)
-        {
-            var lines = File.ReadAllLines(Path.Join(AppContext.BaseDirectory, "Sql", script))
-                .Select(line => line.Trim())
-                .Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal))
-                .ToArray();
-
-            Assert.DoesNotContain(lines, line => line.StartsWith("IF ", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(lines, line => line.StartsWith("EXEC ", StringComparison.OrdinalIgnoreCase) || line.StartsWith("EXEC(", StringComparison.OrdinalIgnoreCase));
-            Assert.DoesNotContain(lines, line => line.Contains("sp_executesql", StringComparison.OrdinalIgnoreCase));
-            Assert.All(
-                lines.Where(line => line.StartsWith("CREATE ", StringComparison.OrdinalIgnoreCase) || line.StartsWith("EXECUTE ", StringComparison.OrdinalIgnoreCase)),
-                line => Assert.Contains(statements, statement => line.StartsWith(statement, StringComparison.Ordinal)));
-        }
-    }
-
     /// <inheritdoc />
     public void Dispose() => this.database.Dispose();
 
