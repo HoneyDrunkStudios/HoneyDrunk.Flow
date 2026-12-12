@@ -171,16 +171,22 @@ public abstract class WorkflowStateContract
     {
         var state = this.CreateState();
         await state.TryCreateAsync(Instance());
-        var start = new TaskCompletionSource();
+        const int writers = 20;
+        using var barrier = new Barrier(writers);
 
-        var saves = Enumerable.Range(0, 20)
-            .Select(index => Task.Run(async () =>
-            {
-                await start.Task;
-                return await state.TrySaveAsync(Instance(revision: 2, status: WorkflowStatus.Waiting, input: Json($$"""{"writer":{{index}}}""")), 1);
-            }))
+        // Each writer owns a dedicated thread and waits at the barrier, so all twenty calls start together;
+        // after the release the save itself is awaited, never blocked on.
+        var saves = Enumerable.Range(0, writers)
+            .Select(index => Task.Factory.StartNew(
+                () =>
+                {
+                    Assert.True(barrier.SignalAndWait(TimeSpan.FromSeconds(30)));
+                    return state.TrySaveAsync(Instance(revision: 2, status: WorkflowStatus.Waiting, input: Json($$"""{"writer":{{index}}}""")), 1);
+                },
+                CancellationToken.None,
+                TaskCreationOptions.LongRunning,
+                TaskScheduler.Default).Unwrap())
             .ToArray();
-        start.SetResult();
         var results = await Task.WhenAll(saves);
 
         Assert.Single(results, won => won);
