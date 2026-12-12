@@ -27,7 +27,12 @@ One table in a schema of its own, `flow`: `flow.WorkflowInstance`, one row per i
 | `CreatedAt`, `ModifiedAt` | UTC instants; `ModifiedAt` is held at `CreatedAt` when a clock ran backward |
 | `Revision` | 1 on create, plus 1 on every save: the compare-and-set |
 
-The package ships no migrations. `Database.EnsureCreated()` is for tests only. The SQL Server table script ships in the package's `sql/` folder (packed from `Sql/` in this repository's source; nothing is added to your build). **The host deploys it**: copy the script unchanged into your database project. It holds the named key, the check constraints, the binary collations and the column descriptions, which the Entity Framework model leaves out so that the model stays provider-neutral.
+The package ships no migrations. `Database.EnsureCreated()` is for tests only. The SQL Server scripts ship in the package's `sql/` folder (packed from `Sql/` in this repository's source; nothing is added to your build). **The host deploys them**: copy both files unchanged into your database project and run them in this order.
+
+1. `sql/flow.sql` creates the schema `flow` when it does not exist.
+2. `sql/flow.WorkflowInstance.sql` creates the table with its named key, the fifteen named check constraints, the binary collations and a description on the table and every column.
+
+Each file is a series of batches separated by `GO`. The Entity Framework model is provider-neutral and leaves the constraints, collations and descriptions to the script, so the script and the mapping change together: a change to one is a change to the other. The table's one row sentence, history (none), growth (one row per started instance, until the host deletes it) and data classification (the host's; Restricted until the host states a lower tier) are in its description.
 
 ## What it guarantees
 
@@ -50,3 +55,13 @@ With `EnableRetryOnFailure`, a statement whose first attempt committed but whose
 ## Tests
 
 `dotnet test HoneyDrunk.Flow.slnx -c Release` runs the shared state contract against this provider on SQLite and needs no database.
+
+`tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests` is outside the solution. It deploys the two shipped scripts to a new scratch database on a SQL Server you name, runs the same contract there, and checks the deployed table against the mapping (columns, types, lengths, nullability), the descriptions, the constraint names and the checks (each refused row names its constraint). Create a LocalDB instance, name it and run:
+
+```
+sqllocaldb create FlowProviderTests -s
+set HONEYDRUNK_FLOW_TEST_SQLSERVER=Server=(localdb)\FlowProviderTests;Integrated Security=true;Encrypt=false
+dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release
+```
+
+The connection string must name no database: each test creates its own and drops it. The `SQL Server (Data provider)` workflow runs this lane on pull requests that touch the provider.
