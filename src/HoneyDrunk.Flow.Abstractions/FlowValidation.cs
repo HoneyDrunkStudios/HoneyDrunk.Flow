@@ -127,9 +127,18 @@ internal static partial class FlowValidation
             throw new ArgumentException("A payload must hold at most 4,000 characters when serialized.", paramName);
         }
 
-        return NestsAtMost(raw, FlowLimits.MaxPayloadDepth)
-            ? copy
-            : throw new ArgumentException("A payload must nest at most 32 levels deep.", paramName);
+        if (NestsAtMost(raw, FlowLimits.MaxPayloadDepth))
+        {
+            return copy;
+        }
+
+        // A strict reader refuses too-deep text and also lenient text (a trailing comma or a comment kept by a
+        // lenient parse); with no depth limit in the way, only the second still fails.
+        throw new ArgumentException(
+            NestsAtMost(raw, raw.Length)
+                ? "A payload must nest at most 32 levels deep."
+                : "A payload must be strict JSON: no comments and no trailing commas.",
+            paramName);
     }
 
     /// <summary>Checks a step result's output against its outcome: only a completed result carries one.</summary>
