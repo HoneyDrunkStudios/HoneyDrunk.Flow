@@ -70,7 +70,7 @@ internal sealed class WorkflowEngine(IWorkflowState state, TimeProvider time, IT
     public async Task<WorkflowSnapshot> ResumeAsync(IWorkflow workflow, string instanceId, WorkflowSignal signal, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(workflow);
-        ArgumentNullException.ThrowIfNull(instanceId);
+        ArgumentChecks.InstanceId(instanceId, nameof(instanceId));
         ArgumentNullException.ThrowIfNull(signal);
         using var activity = FlowTelemetry.StartWorkflow(this.activities, FlowTelemetry.ResumeOperation);
         DefinitionCheck.Validate(workflow);
@@ -108,7 +108,7 @@ internal sealed class WorkflowEngine(IWorkflowState state, TimeProvider time, IT
     /// <inheritdoc />
     public async Task<WorkflowSnapshot?> GetStatusAsync(string instanceId, CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(instanceId);
+        ArgumentChecks.InstanceId(instanceId, nameof(instanceId));
         using var activity = FlowTelemetry.StartWorkflow(this.activities, FlowTelemetry.StatusOperation);
 
         var stored = await this.state.FindAsync(instanceId, cancellationToken);

@@ -215,6 +215,26 @@ public sealed class ResumeTests
         Assert.Empty(renamed.Step("collect-payment").Contexts);
     }
 
+    /// <summary>A stored instance whose completed steps do not number its position (more or fewer) is refused, never run.</summary>
+    /// <param name="records">How many completed steps to leave on the stored instance, whose position is 1.</param>
+    /// <returns>A task.</returns>
+    [Theory]
+    [InlineData(2)]
+    [InlineData(0)]
+    public async Task A_resume_of_an_instance_whose_steps_do_not_match_its_position_is_refused(int records)
+    {
+        var rig = new EngineRig();
+        var workflow = ScriptedWorkflow.Usual();
+        var seeded = await rig.SeedAsync(workflow, WorkflowStatus.Waiting, 1);
+        var steps = workflow.Steps.Take(records).Select((step, index) => new StepRecord(step.Name, (index + 1).ToString("x32", System.Globalization.CultureInfo.InvariantCulture), null, EngineRig.Start, null)).ToArray();
+        Assert.True(await rig.State.TrySaveAsync(seeded with { Steps = steps, Revision = 2 }, 1));
+
+        var refusal = await Assert.ThrowsAsync<WorkflowRefusedException>(() => rig.Engine.ResumeAsync(workflow, "order:42", PaymentReceived));
+
+        Assert.Equal(FlowRefusals.DefinitionMismatch, refusal.Code);
+        Assert.Empty(workflow.Step("charge").Contexts);
+    }
+
     /// <summary>
     /// A second caller that resumes the same instance while the first call's step is running finishes it; the first
     /// call then loses its save and throws, and the stored instance is the second caller's result.

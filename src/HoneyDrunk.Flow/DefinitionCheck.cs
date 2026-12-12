@@ -1,5 +1,4 @@
 using HoneyDrunk.Flow.Abstractions;
-using System.Text.RegularExpressions;
 
 namespace HoneyDrunk.Flow;
 
@@ -7,7 +6,7 @@ namespace HoneyDrunk.Flow;
 /// The pure checks of a definition against the limits, and of a definition against a stored instance. A refusal
 /// states the rule and its code and may name the instance id and the workflow name, never a payload (ADR-0024 D10).
 /// </summary>
-internal static partial class DefinitionCheck
+internal static class DefinitionCheck
 {
     /// <summary>Refuses a definition outside the limits: a name or version out of range, no step, more than 32 steps, a step with no name of its own or a missing retry.</summary>
     /// <param name="workflow">The definition.</param>
@@ -16,7 +15,7 @@ internal static partial class DefinitionCheck
     {
         ArgumentNullException.ThrowIfNull(workflow);
         var name = workflow.Name;
-        if (name is null || !NamePattern().IsMatch(name))
+        if (!ArgumentChecks.IsName(name))
         {
             throw Invalid("a workflow name is 1 to 64 characters of a-z, 0-9, '.', '_', ':' or '-', starting with a-z or 0-9");
         }
@@ -32,7 +31,7 @@ internal static partial class DefinitionCheck
             throw Invalid("a workflow has 1 to 32 steps");
         }
 
-        if (steps.Any(step => step is null || step.Name is null || step.Retry is null || !NamePattern().IsMatch(step.Name)))
+        if (steps.Any(step => step is null || step.Retry is null || !ArgumentChecks.IsName(step.Name)))
         {
             throw Invalid("a step has a name of 1 to 64 characters of a-z, 0-9, '.', '_', ':' or '-', starting with a-z or 0-9, and a retry");
         }
@@ -47,15 +46,14 @@ internal static partial class DefinitionCheck
     /// <param name="workflow">The definition, already validated.</param>
     /// <param name="instance">The stored instance.</param>
     /// <exception cref="WorkflowRefusedException">
-    /// The instance was started under another workflow name or version, is past the definition's steps, has fewer
-    /// completed steps than its position, or rests on a step the definition names otherwise
+    /// The instance was started under another workflow name or version, is past the definition's steps, holds a number of
+    /// completed steps other than its position, or rests on a step the definition names otherwise
     /// (<see cref="FlowRefusals.DefinitionMismatch"/>).
     /// </exception>
     public static void AgainstInstance(IWorkflow workflow, WorkflowInstance instance)
     {
         ArgumentNullException.ThrowIfNull(workflow);
         ArgumentNullException.ThrowIfNull(instance);
-        var steps = workflow.Steps;
         var mismatch = FindMismatch(workflow, instance);
         if (mismatch is not null)
         {
@@ -84,9 +82,9 @@ internal static partial class DefinitionCheck
             return "the instance is past the definition's steps";
         }
 
-        if (instance.Steps.Count < instance.CurrentStep)
+        if (instance.Steps.Count < instance.CurrentStep || (!completed && instance.Steps.Count != instance.CurrentStep))
         {
-            return "the instance holds fewer completed steps than its position";
+            return "the instance's completed steps do not match its position";
         }
 
         return !completed && !string.Equals(instance.CurrentStepName, steps[instance.CurrentStep].Name, StringComparison.Ordinal)
@@ -96,7 +94,4 @@ internal static partial class DefinitionCheck
 
     private static WorkflowRefusedException Invalid(string rule) =>
         new(FlowRefusals.InvalidDefinition, "The workflow definition is refused: " + rule + " (" + FlowRefusals.InvalidDefinition + ").");
-
-    [GeneratedRegex(@"\A[a-z0-9][a-z0-9._:-]{0,63}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex NamePattern();
 }
