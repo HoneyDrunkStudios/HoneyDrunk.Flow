@@ -51,7 +51,8 @@ public static class EngineScenario
         await engine.PauseAsync(id, "customer_hold");
         await AssertStoredAsync(state, id, WorkflowStatus.Paused, "customer_hold", completedSteps: 1);
 
-        flow.Step("charge").Then(context => context.Signal?.Name == "payment-received" ? StepResult.Completed(Output("charge")) : StepResult.Waiting(Waiting));
+        StepResult ByName(StepContext context) => context.Signal?.Name == "payment-received" ? StepResult.Completed(Output("charge")) : StepResult.Waiting(Waiting);
+        flow.Step("charge").Then(ByName).Then(ByName);
         await engine.ResumeAsync(flow, id, new WorkflowSignal("unpause"));
         await AssertStoredAsync(state, id, WorkflowStatus.Waiting, Waiting, completedSteps: 1);
 

@@ -218,7 +218,7 @@ public sealed partial class StartTests
         Assert.Null(await rig.State.FindAsync("order:42"));
     }
 
-    /// <summary>The caller's cancellation propagates; nothing more is saved, so the step stays in flight.</summary>
+    /// <summary>A step that throws the caller's cancellation propagates it; nothing more is saved, so the step stays in flight.</summary>
     /// <returns>A task.</returns>
     [Fact]
     public async Task The_callers_cancellation_propagates_and_leaves_the_step_in_flight()

@@ -36,7 +36,7 @@ dotnet pack HoneyDrunk.Flow.slnx -c Release -o artifacts
 
 The SQL Server tests are not in the solution. They deploy the two shipped scripts (source folder `src/HoneyDrunk.Flow.Providers.Data/Sql/`, packed into the package's `sql/` folder) to a new database on the server named by `HONEYDRUNK_FLOW_TEST_SQLSERVER` (a connection string with no database), run the shared state contract and the schema checks, and drop the database. The full command, with its zero-tests flag, is in the "Tests" section of the [Data provider README](src/HoneyDrunk.Flow.Providers.Data/README.md).
 
-The `SQL Server (Data provider)` workflow runs them on pull requests that touch the provider; it is not a required check, and it fails when no test runs. Run the lane when you change the Data provider, the shared rules or the scripts, and report the result; do not describe it as run when it was not.
+The `SQL Server (Data provider)` workflow runs them on pull requests that touch the provider; it is not a required check, and it fails when no test runs. Run the lane when you change the Data provider, the runtime (the lane runs the engine scenario over the deployed table), the shared rules or the scripts, and report the result; do not describe it as run when it was not.
 
 ## Invariants to keep
 

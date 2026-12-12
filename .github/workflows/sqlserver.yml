@@ -10,6 +10,7 @@ on:
       - 'global.json'
       - 'Directory.Build.props'
       - '.github/workflows/sqlserver.yml'
+      - 'src/HoneyDrunk.Flow/**'
       - 'src/HoneyDrunk.Flow.Abstractions/**'
       - 'src/HoneyDrunk.Flow.Providers.Data/**'
       - 'src/Shared/**'

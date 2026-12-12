@@ -56,7 +56,7 @@ With `EnableRetryOnFailure`, a statement whose first attempt committed but whose
 
 `dotnet test HoneyDrunk.Flow.slnx -c Release` runs the shared state contract against this provider on SQLite and needs no database.
 
-`tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests` is outside the solution. It deploys the two shipped scripts to a new scratch database on a SQL Server you name, runs the same contract there, and checks the deployed table against the mapping (columns, types, lengths, nullability), the descriptions, the constraint names and the checks (each refused row names its constraint). Create a LocalDB instance, name it and run:
+`tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests` is outside the solution. It deploys the two shipped scripts to a new scratch database on a SQL Server you name, runs the same contract there and the shared engine scenario (the real runtime over the deployed table), and checks the deployed table against the mapping (columns, types, lengths, nullability), the descriptions, the constraint names and the checks (each refused row names its constraint). Create a LocalDB instance, name it and run:
 
 ```
 sqllocaldb create FlowProviderTests -s

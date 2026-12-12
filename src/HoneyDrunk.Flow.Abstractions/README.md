@@ -14,4 +14,4 @@ Every record refuses out-of-bounds values in its constructor with an `ArgumentEx
 
 The host makes one engine call per instance at a time, pause and cancel included. The engine cannot tell a dead call from a live one, so a resume, pause or cancel on a `Running` instance takes it over; the call that saved last wins and the other gets `WorkflowConflictException` at its next save, after its step may have run.
 
-This package references no other HoneyDrunk package, and no package besides the build-only `HoneyDrunk.Standards` analyzers every package uses. Correlation and causation travel as strings.
+This package references no package a consumer restores; its one package reference is the build-only `HoneyDrunk.Standards` analyzers every package uses. Correlation and causation travel as strings.

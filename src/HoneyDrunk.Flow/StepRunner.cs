@@ -23,7 +23,8 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
     /// step is executed at most <see cref="StepRetry.MaxAttempts"/> times, with <see cref="StepRetry.Delay"/> between
     /// executions, while the stored attempt counts every execution. A step that has reported (completed, waiting, or
     /// failed with its retries used) has its outcome saved whatever the caller's token says, because the step's work is
-    /// already done; the call then ends cancelled before the next step starts or the instance is returned.
+    /// already done; the call then ends cancelled before the next step starts or the instance is returned. The trade is that
+    /// this save does not observe the token, so it is bounded only by the state provider's own timeouts.
     /// </summary>
     /// <param name="workflow">The definition.</param>
     /// <param name="instance">The instance as stored.</param>
