@@ -27,9 +27,9 @@ One table in a schema of its own, `flow`: `flow.WorkflowInstance`, one row per i
 | `CreatedAt`, `ModifiedAt` | UTC instants; `ModifiedAt` is held at `CreatedAt` when a clock ran backward |
 | `Revision` | 1 on create, plus 1 on every save: the compare-and-set |
 
-The package ships no migrations. `Database.EnsureCreated()` is for tests only. The SQL Server scripts ship in the package's `sql/` folder (packed from `Sql/` in this repository's source; nothing is added to your build). **The host deploys them**: copy both files unchanged into your database project and run them in this order.
+The package ships no migrations. `Database.EnsureCreated()` is for tests only. The SQL Server scripts ship in the package's `sql/` folder (packed from `Sql/` in this repository's source; nothing is added to your build). **The host deploys them**: both scripts are declarative (plain DDL batches, no `IF`, `EXEC` or dynamic SQL). Deploy each once, in this order, and carry them unchanged in a database project or run them from a migration.
 
-1. `sql/flow.sql` creates the schema `flow` when it does not exist.
+1. `sql/flow.sql` creates the schema `flow`. A host whose database already has a `flow` schema skips this file.
 2. `sql/flow.WorkflowInstance.sql` creates the table with its named key, the fifteen named check constraints, the binary collations and a description on the table and every column.
 
 Each file is a series of batches separated by `GO`. The Entity Framework model is provider-neutral and leaves the constraints, collations and descriptions to the script, so the script and the mapping change together: a change to one is a change to the other. The table's one row sentence, history (none), growth (one row per started instance, until the host deletes it) and data classification (the host's; Restricted until the host states a lower tier) are in its description.
