@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/HoneyDrunk.Flow.Abstractions/HoneyDrunk.Flow.Abstractions.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/HoneyDrunk.Flow.Abstractions.Tests/HoneyDrunk.Flow.Abstractions.Tests.csproj" />
+  </Folder>
+</Solution>

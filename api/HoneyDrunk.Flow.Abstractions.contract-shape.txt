@@ -1,0 +1,93 @@
+# package: HoneyDrunk.Flow.Abstractions
+# version: 0.1.0
+# roots: IWorkflowEngine, IWorkflow, IWorkflowStep, ICompensation
+type HoneyDrunk.Flow.Abstractions.CompensationContext: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.CompensationContext>
+  HoneyDrunk.Flow.Abstractions.CompensationContext public ctor(System.String InstanceId, System.String WorkflowName, System.String StepName, System.Text.Json.JsonElement? Output, System.String Code, System.String CorrelationId, System.String? CausationId)
+  HoneyDrunk.Flow.Abstractions.CompensationContext public override method System.String ToString()
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.String Code { get; init; }
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.String CorrelationId { get; init; }
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.String InstanceId { get; init; }
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.String StepName { get; init; }
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.String WorkflowName { get; init; }
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.String? CausationId { get; init; }
+  HoneyDrunk.Flow.Abstractions.CompensationContext public property System.Text.Json.JsonElement? Output { get; init; }
+type HoneyDrunk.Flow.Abstractions.ICompensation: interface
+  HoneyDrunk.Flow.Abstractions.ICompensation public method System.Threading.Tasks.Task CompensateAsync(HoneyDrunk.Flow.Abstractions.CompensationContext context, System.Threading.CancellationToken cancellationToken)
+type HoneyDrunk.Flow.Abstractions.IWorkflow: interface
+  HoneyDrunk.Flow.Abstractions.IWorkflow public property System.Collections.Generic.IReadOnlyList<HoneyDrunk.Flow.Abstractions.IWorkflowStep> Steps { get; }
+  HoneyDrunk.Flow.Abstractions.IWorkflow public property System.Int32 Version { get; }
+  HoneyDrunk.Flow.Abstractions.IWorkflow public property System.String Name { get; }
+type HoneyDrunk.Flow.Abstractions.IWorkflowEngine: interface
+  HoneyDrunk.Flow.Abstractions.IWorkflowEngine public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot> CancelAsync(HoneyDrunk.Flow.Abstractions.IWorkflow workflow, System.String instanceId, System.String reasonCode, System.Threading.CancellationToken cancellationToken = default)
+  HoneyDrunk.Flow.Abstractions.IWorkflowEngine public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot> CompensateAsync(HoneyDrunk.Flow.Abstractions.IWorkflow workflow, System.String instanceId, System.Threading.CancellationToken cancellationToken = default)
+  HoneyDrunk.Flow.Abstractions.IWorkflowEngine public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot> PauseAsync(System.String instanceId, System.String reasonCode, System.Threading.CancellationToken cancellationToken = default)
+  HoneyDrunk.Flow.Abstractions.IWorkflowEngine public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot> ResumeAsync(HoneyDrunk.Flow.Abstractions.IWorkflow workflow, System.String instanceId, HoneyDrunk.Flow.Abstractions.WorkflowSignal signal, System.Threading.CancellationToken cancellationToken = default)
+  HoneyDrunk.Flow.Abstractions.IWorkflowEngine public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot> StartAsync(HoneyDrunk.Flow.Abstractions.IWorkflow workflow, HoneyDrunk.Flow.Abstractions.WorkflowStart start, System.Threading.CancellationToken cancellationToken = default)
+  HoneyDrunk.Flow.Abstractions.IWorkflowEngine public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot?> GetStatusAsync(System.String instanceId, System.Threading.CancellationToken cancellationToken = default)
+type HoneyDrunk.Flow.Abstractions.IWorkflowStep: interface
+  HoneyDrunk.Flow.Abstractions.IWorkflowStep public method System.Threading.Tasks.Task<HoneyDrunk.Flow.Abstractions.StepResult> ExecuteAsync(HoneyDrunk.Flow.Abstractions.StepContext context, System.Threading.CancellationToken cancellationToken)
+  HoneyDrunk.Flow.Abstractions.IWorkflowStep public property HoneyDrunk.Flow.Abstractions.ICompensation? Compensation { get; }
+  HoneyDrunk.Flow.Abstractions.IWorkflowStep public property HoneyDrunk.Flow.Abstractions.StepRetry Retry { get; }
+  HoneyDrunk.Flow.Abstractions.IWorkflowStep public property System.String Name { get; }
+type HoneyDrunk.Flow.Abstractions.StepContext: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.StepContext>
+  HoneyDrunk.Flow.Abstractions.StepContext public ctor(System.String InstanceId, System.String WorkflowName, System.String StepName, System.String ExecutionId, System.Int32 Attempt, System.Boolean WasInterrupted, System.Text.Json.JsonElement? Input, System.Collections.Generic.IReadOnlyDictionary<System.String, System.Text.Json.JsonElement?> Outputs, HoneyDrunk.Flow.Abstractions.WorkflowSignal? Signal, System.String CorrelationId, System.String? CausationId)
+  HoneyDrunk.Flow.Abstractions.StepContext public override method System.String ToString()
+  HoneyDrunk.Flow.Abstractions.StepContext public property HoneyDrunk.Flow.Abstractions.WorkflowSignal? Signal { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.Boolean WasInterrupted { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.Collections.Generic.IReadOnlyDictionary<System.String, System.Text.Json.JsonElement?> Outputs { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.Int32 Attempt { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.String CorrelationId { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.String ExecutionId { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.String InstanceId { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.String StepName { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.String WorkflowName { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.String? CausationId { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepContext public property System.Text.Json.JsonElement? Input { get; init; }
+type HoneyDrunk.Flow.Abstractions.StepOutcome: enum System.Int32 implements System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  HoneyDrunk.Flow.Abstractions.StepOutcome value Completed = 0
+  HoneyDrunk.Flow.Abstractions.StepOutcome value Failed = 2
+  HoneyDrunk.Flow.Abstractions.StepOutcome value Waiting = 1
+type HoneyDrunk.Flow.Abstractions.StepResult: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.StepResult>
+  HoneyDrunk.Flow.Abstractions.StepResult public ctor(HoneyDrunk.Flow.Abstractions.StepOutcome Outcome, System.Text.Json.JsonElement? Output, System.String? Code)
+  HoneyDrunk.Flow.Abstractions.StepResult public override method System.String ToString()
+  HoneyDrunk.Flow.Abstractions.StepResult public property HoneyDrunk.Flow.Abstractions.StepOutcome Outcome { get; }
+  HoneyDrunk.Flow.Abstractions.StepResult public property System.String? Code { get; }
+  HoneyDrunk.Flow.Abstractions.StepResult public property System.Text.Json.JsonElement? Output { get; }
+  HoneyDrunk.Flow.Abstractions.StepResult public static method HoneyDrunk.Flow.Abstractions.StepResult Completed(System.Text.Json.JsonElement? output = null)
+  HoneyDrunk.Flow.Abstractions.StepResult public static method HoneyDrunk.Flow.Abstractions.StepResult Failed(System.String code)
+  HoneyDrunk.Flow.Abstractions.StepResult public static method HoneyDrunk.Flow.Abstractions.StepResult Waiting(System.String code)
+type HoneyDrunk.Flow.Abstractions.StepRetry: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.StepRetry>
+  HoneyDrunk.Flow.Abstractions.StepRetry public ctor(System.Int32 MaxAttempts, System.TimeSpan Delay)
+  HoneyDrunk.Flow.Abstractions.StepRetry public property System.Int32 MaxAttempts { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepRetry public property System.TimeSpan Delay { get; init; }
+  HoneyDrunk.Flow.Abstractions.StepRetry public static property HoneyDrunk.Flow.Abstractions.StepRetry None { get; }
+type HoneyDrunk.Flow.Abstractions.WorkflowSignal: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.WorkflowSignal>
+  HoneyDrunk.Flow.Abstractions.WorkflowSignal public ctor(System.String Name, System.Text.Json.JsonElement? Payload = null)
+  HoneyDrunk.Flow.Abstractions.WorkflowSignal public override method System.String ToString()
+  HoneyDrunk.Flow.Abstractions.WorkflowSignal public property System.String Name { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSignal public property System.Text.Json.JsonElement? Payload { get; init; }
+type HoneyDrunk.Flow.Abstractions.WorkflowSnapshot: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.WorkflowSnapshot>
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public ctor(System.String InstanceId, System.String WorkflowName, System.Int32 WorkflowVersion, HoneyDrunk.Flow.Abstractions.WorkflowStatus Status, System.String? CurrentStep, System.String? Code, System.DateTimeOffset ModifiedAt)
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property HoneyDrunk.Flow.Abstractions.WorkflowStatus Status { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property System.DateTimeOffset ModifiedAt { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property System.Int32 WorkflowVersion { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property System.String InstanceId { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property System.String WorkflowName { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property System.String? Code { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowSnapshot public property System.String? CurrentStep { get; init; }
+type HoneyDrunk.Flow.Abstractions.WorkflowStart: sealed class implements System.IEquatable<HoneyDrunk.Flow.Abstractions.WorkflowStart>
+  HoneyDrunk.Flow.Abstractions.WorkflowStart public ctor(System.String InstanceId, System.Text.Json.JsonElement? Input, System.String CorrelationId, System.String? CausationId = null)
+  HoneyDrunk.Flow.Abstractions.WorkflowStart public override method System.String ToString()
+  HoneyDrunk.Flow.Abstractions.WorkflowStart public property System.String CorrelationId { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowStart public property System.String InstanceId { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowStart public property System.String? CausationId { get; init; }
+  HoneyDrunk.Flow.Abstractions.WorkflowStart public property System.Text.Json.JsonElement? Input { get; init; }
+type HoneyDrunk.Flow.Abstractions.WorkflowStatus: enum System.Int32 implements System.IComparable, System.IConvertible, System.IFormattable, System.ISpanFormattable
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Cancelled = 7
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Cancelling = 4
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Completed = 5
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Failed = 6
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Failing = 3
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Paused = 2
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Running = 0
+  HoneyDrunk.Flow.Abstractions.WorkflowStatus value Waiting = 1

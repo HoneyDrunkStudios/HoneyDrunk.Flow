@@ -1,0 +1,13 @@
+# HoneyDrunk.Flow.Abstractions
+
+Contracts for HoneyDrunk workflows (ADR-0024). Downstream nodes compile against this package only.
+
+- `IWorkflowEngine`: start an instance, resume it with a signal, pause it, cancel it, continue a compensation walk, and read where it stands.
+- `IWorkflow` and `IWorkflowStep`: a definition is a class holding a name, a version and an ordered list of steps; a step reports completed, waiting or failed.
+- `ICompensation`: undoes one completed step, in reverse order, when a later step fails or the instance is cancelled.
+- `IWorkflowState`: the durable state a provider keeps for one instance by id, with a save that compares the revision. It is a provider seam and is outside the frozen contract shape.
+- `WorkflowStart`, `WorkflowSignal`, `WorkflowSnapshot`, `StepRetry`, `StepResult`, `StepContext`, `CompensationContext`, `StepRecord`, `WorkflowInstance`, the enums `WorkflowStatus` and `StepOutcome`, the exceptions `WorkflowConflictException` and `WorkflowRefusedException`, the codes in `FlowRefusals` and `FlowCodes`, and the bounds in `FlowLimits`.
+
+Every record refuses out-of-bounds values in its constructor with an `ArgumentException` that names the parameter and never echoes the value. An input, a step output or a signal payload is a JSON value of at most 4,000 characters, and the record keeps a copy. No record prints one in `ToString()`.
+
+This package references no other HoneyDrunk package. Correlation and causation travel as strings.

@@ -1,0 +1,12 @@
+# Changelog
+
+## [0.1.0] - Unreleased
+
+### Added
+
+- `IWorkflowEngine`, `IWorkflow`, `IWorkflowStep` and `ICompensation` (ADR-0024), with `WorkflowStart`, `WorkflowSignal`, `WorkflowSnapshot`, `StepRetry`, `StepResult`, `StepContext`, `CompensationContext`, the enums `WorkflowStatus` and `StepOutcome`, and the exceptions `WorkflowConflictException` and `WorkflowRefusedException`.
+- `IWorkflowState`, `WorkflowInstance` and `StepRecord`: the durable state a provider keeps, outside the frozen contract shape.
+- `FlowLimits`: the bounds each record checks in its constructor. A refusal names the parameter and never echoes the value.
+- `FlowRefusals` and `FlowCodes`: the refusal and failure codes.
+- Record text (`ToString()`) carries ids, names, codes and counts only, never an input, an output or a payload.
+- The contract-shape canary for `IWorkflowEngine`, `IWorkflow`, `IWorkflowStep` and `ICompensation`.
