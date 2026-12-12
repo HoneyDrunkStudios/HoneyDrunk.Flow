@@ -14,6 +14,11 @@ internal static partial class ArgumentChecks
     /// <returns>Whether it is a name.</returns>
     public static bool IsName(string? name) => name is not null && NamePattern().IsMatch(name);
 
+    /// <summary>Tells whether a string is an instance id: 1 to 128 characters of a-z, 0-9, '.', '_', ':' or '-', starting with a-z or 0-9.</summary>
+    /// <param name="instanceId">The string.</param>
+    /// <returns>Whether it is an instance id.</returns>
+    public static bool IsInstanceId(string? instanceId) => instanceId is not null && InstanceIdPattern().IsMatch(instanceId);
+
     /// <summary>Checks an instance id: 1 to 128 characters of a-z, 0-9, '.', '_', ':' or '-', starting with a-z or 0-9.</summary>
     /// <param name="instanceId">The instance id.</param>
     /// <param name="paramName">The parameter name for the exception.</param>

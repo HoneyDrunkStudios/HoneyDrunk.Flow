@@ -17,10 +17,36 @@ A step that fails, or throws (code `step_threw`), is executed again after its re
 
 ## Rules the engine keeps
 
-- A definition is checked first against the limits (`invalid_definition`). A stored instance whose workflow name or version differs, that is past the definition's steps or that rests on a step the definition names otherwise is refused as `definition_mismatch`; an unknown id on resume is `unknown_instance`; a failing or cancelling instance is `not_resumable`.
+- A definition is checked first against the limits (`invalid_definition`). A stored instance whose workflow name or version differs, that is past the definition's steps, that rests on a step the definition names otherwise, or whose completed step records name a step the definition names otherwise at that position (a renamed completed step) is refused as `definition_mismatch`.
+- An id that does not exist is `unknown_instance` on resume, pause, cancel and compensate. Resume of a failing or cancelling instance is `not_resumable`, as is cancel of a failing one. Pause of a failing or cancelling instance is `not_pausable`. Cancel of an instance that is already cancelling returns it unchanged; its walk continues with `CompensateAsync`.
 - One engine call per instance at a time is the host's duty. A second call loses the compare-and-set on the stored revision and throws `WorkflowConflictException`; nothing is retried.
-- The caller's cancellation propagates and nothing more is saved, so the step stays in flight and a later resume tells it so.
+- The caller's cancellation propagates and nothing more is saved, so the step stays in flight and a later resume tells it so. The token is checked before every execution of a retried step, so a cancelled caller never runs one more.
 - A step's causation is the start's for the first step and the previous step's execution id after that. Execution ids are version 7 GUIDs in 32 lower-case hexadecimal digits, made from the engine's clock.
-- Telemetry and logs carry the operation, ids and the resulting status. An input, an output or a signal payload reaches no activity, no log line and no exception message.
+- A malformed instance id or reason code is an `ArgumentException` that names the parameter and never echoes the value.
 
-The engine is internal. Registration, `AddHoneyDrunkFlow<TState>()`, arrives with the rest of the slice. The runtime references `HoneyDrunk.Flow.Abstractions` and `HoneyDrunk.Kernel.Abstractions` only, never a state provider.
+## Registration
+
+```csharp
+services.AddHoneyDrunkFlow<InMemoryWorkflowState>();
+```
+
+`AddHoneyDrunkFlow<TState>()` registers the state provider `TState` as a singleton (kept if the host registered it first), a scoped `IWorkflowState` that wraps it in a telemetry activity, a scoped `IWorkflowEngine` and `TimeProvider.System` (kept if the host registered a clock). Calling it again changes nothing. It registers no logger and no telemetry: the host supplies logging and Kernel's `ITelemetryActivityFactory`. The engine and the wrapper are internal; a host sees `IWorkflowEngine` and `IWorkflowState`.
+
+## Telemetry and logs: metadata only
+
+Activities go through Kernel's `ITelemetryActivityFactory`:
+
+| Activity | Opened | Tags |
+|---|---|---|
+| `flow.workflow` | once per engine call | `flow.operation` (`start`, `resume`, `pause`, `cancel`, `compensate`, `status`), `flow.instance_id`, and once known `flow.workflow_name`, `flow.workflow_version`, `flow.status`, `flow.code`, `flow.outcome` |
+| `flow.step` | once per execution of a step (a retried step opens one per execution) | `flow.instance_id`, `flow.workflow_name`, `flow.workflow_version`, `flow.step_name`, `flow.attempt`, `flow.code` (the waiting or failure code), `flow.outcome` |
+| `flow.compensation` | once per compensation call | `flow.instance_id`, `flow.workflow_name`, `flow.workflow_version`, `flow.step_name`, `flow.outcome` |
+| `flow.state` | once per state-provider call | `flow.operation` (`find`, `create`, `save`, `delete`), `flow.instance_id`, `flow.provider` (the provider's type name), `flow.outcome` |
+
+`flow.outcome` is `success`, `error` or `cancelled`. A step that ends failed or throws is `error`; a completed or waiting step is `success`. An engine call that throws a refusal, a conflict or any other exception is `error`; the caller's cancellation is `cancelled`. A state call that answers, a lost compare-and-set included, is `success` at the state level.
+
+Logs are one debug line per engine call on every exit path, per step execution and per compensation, and a warning for a step that fails its retry budget and for a compensation that throws. Nothing is logged above warning. A log line names an operation, ids, names, an attempt, a status, a code, an outcome or an exception's type name.
+
+An input, an output, a signal payload or an exception message reaches no activity, no tag, no log line and no exception message the engine throws; no exception object is passed to the logger.
+
+The runtime references `HoneyDrunk.Flow.Abstractions` and `HoneyDrunk.Kernel.Abstractions` only, never a state provider.

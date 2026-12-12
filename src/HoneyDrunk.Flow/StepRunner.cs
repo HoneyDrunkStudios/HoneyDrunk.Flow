@@ -1,4 +1,6 @@
 using HoneyDrunk.Flow.Abstractions;
+using HoneyDrunk.Kernel.Abstractions.Telemetry;
+using Microsoft.Extensions.Logging;
 using System.Globalization;
 
 namespace HoneyDrunk.Flow;
@@ -11,7 +13,9 @@ namespace HoneyDrunk.Flow;
 /// <param name="state">The durable state of the instances.</param>
 /// <param name="time">The clock every timestamp, delay and execution id comes from.</param>
 /// <param name="walk">The compensation walk that ends a failed instance.</param>
-internal sealed class StepRunner(IWorkflowState state, TimeProvider time, CompensationWalk walk)
+/// <param name="activities">The telemetry activity factory.</param>
+/// <param name="logger">The logger.</param>
+internal sealed class StepRunner(IWorkflowState state, TimeProvider time, CompensationWalk walk, ITelemetryActivityFactory activities, ILogger logger)
 {
     /// <summary>
     /// Runs from the instance's current step. Only the first step executed gets the interrupted flag; the signal goes to
@@ -48,7 +52,8 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
             wasInterrupted = false;
             executions++;
 
-            var result = await ExecuteAsync(step, context, cancellationToken);
+            var executed = await this.ExecuteAsync(workflow, step, context, cancellationToken);
+            var result = executed.Result;
             switch (result.Outcome)
             {
                 case StepOutcome.Completed:
@@ -73,6 +78,7 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
                 default:
                     if (executions >= step.Retry.MaxAttempts)
                     {
+                        FlowLog.StepFailedItsBudget(logger, running.InstanceId, running.WorkflowName, running.WorkflowVersion, context.StepName, context.Attempt, result.Code, executed.ExceptionType);
                         return await this.FailAsync(workflow, running, result.Code, cancellationToken);
                     }
 
@@ -89,19 +95,38 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
     }
 
     /// <summary>
-    /// Runs one step. A step that throws, other than the caller's cancellation, or answers nothing is a failed
-    /// step with the code <see cref="FlowCodes.StepThrew"/>; the exception is not kept, as it may hold a payload.
+    /// Runs one step in its own activity. A step that throws, other than the caller's cancellation, or answers nothing is
+    /// a failed step with the code <see cref="FlowCodes.StepThrew"/>; the exception is not kept beyond its type name, as
+    /// its message may hold a payload. The activity ends <c>success</c> for a completed or waiting step, <c>error</c> for a
+    /// failed one and <c>cancelled</c> when the caller cancels.
     /// </summary>
-    private static async Task<StepResult> ExecuteAsync(IWorkflowStep step, StepContext context, CancellationToken cancellationToken)
+    private async Task<Executed> ExecuteAsync(IWorkflow workflow, IWorkflowStep step, StepContext context, CancellationToken cancellationToken)
     {
+        using var activity = FlowTelemetry.StartStep(activities, context, workflow.Version);
         try
         {
-            return await step.ExecuteAsync(context, cancellationToken) ?? StepResult.Failed(FlowCodes.StepThrew);
+            var result = await step.ExecuteAsync(context, cancellationToken) ?? StepResult.Failed(FlowCodes.StepThrew);
+            return this.Ended(activity, workflow, context, result, null);
         }
-        catch (Exception x) when (!(x is OperationCanceledException && cancellationToken.IsCancellationRequested))
+        catch (Exception x) when (!FlowTelemetry.IsCallerCancellation(x, cancellationToken))
         {
-            return StepResult.Failed(FlowCodes.StepThrew);
+            return this.Ended(activity, workflow, context, StepResult.Failed(FlowCodes.StepThrew), x.GetType().Name);
         }
+        catch (OperationCanceledException)
+        {
+            activity?.SetTag(FlowTelemetry.Outcome, FlowTelemetry.Cancelled);
+            FlowLog.StepExecuted(logger, context.InstanceId, context.WorkflowName, workflow.Version, context.StepName, context.Attempt, null, FlowTelemetry.Cancelled);
+            throw;
+        }
+    }
+
+    private Executed Ended(System.Diagnostics.Activity? activity, IWorkflow workflow, StepContext context, StepResult result, string? exceptionType)
+    {
+        var outcome = result.Outcome == StepOutcome.Failed ? FlowTelemetry.Error : FlowTelemetry.Success;
+        activity?.SetTag(FlowTelemetry.Code, result.Code);
+        activity?.SetTag(FlowTelemetry.Outcome, outcome);
+        FlowLog.StepExecuted(logger, context.InstanceId, context.WorkflowName, workflow.Version, context.StepName, context.Attempt, result.Code, outcome);
+        return new Executed(result, exceptionType);
     }
 
     /// <summary>The failing step has no record and is not compensated: save Failing, walk the completed steps, end Failed.</summary>
@@ -156,4 +181,9 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
             running.CorrelationId,
             causation);
     }
+
+    /// <summary>What one execution of a step answered, and the type name of the exception that made it a failure, if one did.</summary>
+    /// <param name="Result">The step's result.</param>
+    /// <param name="ExceptionType">The exception's type name, or null when the step returned.</param>
+    private sealed record Executed(StepResult Result, string? ExceptionType);
 }

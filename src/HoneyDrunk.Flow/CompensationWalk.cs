@@ -1,4 +1,6 @@
 using HoneyDrunk.Flow.Abstractions;
+using HoneyDrunk.Kernel.Abstractions.Telemetry;
+using Microsoft.Extensions.Logging;
 
 namespace HoneyDrunk.Flow;
 
@@ -8,7 +10,9 @@ namespace HoneyDrunk.Flow;
 /// </summary>
 /// <param name="state">The durable state of the instances.</param>
 /// <param name="time">The clock that stamps each compensation.</param>
-internal sealed class CompensationWalk(IWorkflowState state, TimeProvider time)
+/// <param name="activities">The telemetry activity factory.</param>
+/// <param name="logger">The logger.</param>
+internal sealed class CompensationWalk(IWorkflowState state, TimeProvider time, ITelemetryActivityFactory activities, ILogger logger)
 {
     /// <summary>
     /// Walks an instance that is <see cref="WorkflowStatus.Failing"/> or <see cref="WorkflowStatus.Cancelling"/>. A step
@@ -33,11 +37,7 @@ internal sealed class CompensationWalk(IWorkflowState state, TimeProvider time)
             }
 
             var context = new CompensationContext(instance.InstanceId, instance.WorkflowName, record.Name, record.Output, code, instance.CorrelationId, record.ExecutionId);
-            try
-            {
-                await compensation.CompensateAsync(context, cancellationToken);
-            }
-            catch (Exception x) when (!(x is OperationCanceledException && cancellationToken.IsCancellationRequested))
+            if (!await this.TryCompensateAsync(compensation, context, instance.WorkflowVersion, cancellationToken))
             {
                 return instance;
             }
@@ -48,5 +48,34 @@ internal sealed class CompensationWalk(IWorkflowState state, TimeProvider time)
         }
 
         return await InstanceSave.SaveAsync(state, time, instance, instance with { Status = finalStatus }, cancellationToken);
+    }
+
+    /// <summary>
+    /// Calls one compensation in its own activity. It ends <c>success</c> when the compensation returns, <c>error</c>
+    /// when it throws (logged as a warning by the exception's type name only) and <c>cancelled</c> when the caller cancels.
+    /// </summary>
+    private async Task<bool> TryCompensateAsync(ICompensation compensation, CompensationContext context, int workflowVersion, CancellationToken cancellationToken)
+    {
+        using var activity = FlowTelemetry.StartCompensation(activities, context, workflowVersion);
+        try
+        {
+            await compensation.CompensateAsync(context, cancellationToken);
+            activity?.SetTag(FlowTelemetry.Outcome, FlowTelemetry.Success);
+            FlowLog.CompensationRan(logger, context.InstanceId, context.WorkflowName, workflowVersion, context.StepName, FlowTelemetry.Success);
+            return true;
+        }
+        catch (Exception x) when (!FlowTelemetry.IsCallerCancellation(x, cancellationToken))
+        {
+            activity?.SetTag(FlowTelemetry.Outcome, FlowTelemetry.Error);
+            FlowLog.CompensationRan(logger, context.InstanceId, context.WorkflowName, workflowVersion, context.StepName, FlowTelemetry.Error);
+            FlowLog.CompensationFailed(logger, context.InstanceId, context.WorkflowName, workflowVersion, context.StepName, x.GetType().Name);
+            return false;
+        }
+        catch (OperationCanceledException)
+        {
+            activity?.SetTag(FlowTelemetry.Outcome, FlowTelemetry.Cancelled);
+            FlowLog.CompensationRan(logger, context.InstanceId, context.WorkflowName, workflowVersion, context.StepName, FlowTelemetry.Cancelled);
+            throw;
+        }
     }
 }
