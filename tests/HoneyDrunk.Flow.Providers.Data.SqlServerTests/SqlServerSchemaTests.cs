@@ -164,6 +164,7 @@ public sealed class SqlServerSchemaTests : IDisposable
     [InlineData("CK_WorkflowInstance_Id_Format", "Id=''")]
     [InlineData("CK_WorkflowInstance_Id_Format", "Id='order 42'")]
     [InlineData("CK_WorkflowInstance_Id_Format", "Id='order:42 '")]
+    [InlineData("CK_WorkflowInstance_Id_Format", "Id='order:42' + CHAR(10)")]
     [InlineData("CK_WorkflowInstance_WorkflowName_Format", "WorkflowName='Order-Fulfilment'")]
     [InlineData("CK_WorkflowInstance_WorkflowName_Format", "WorkflowName='-order'")]
     [InlineData("CK_WorkflowInstance_WorkflowVersion", "WorkflowVersion=0")]

@@ -28,10 +28,10 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
-      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: 11.0.100
       - name: Start a LocalDB instance
@@ -39,4 +39,5 @@ jobs:
       - name: Run the state contract and schema checks on SQL Server
         env:
           HONEYDRUNK_FLOW_TEST_SQLSERVER: 'Server=(localdb)\FlowProviderTests;Integrated Security=true;Encrypt=false'
-        run: dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release
+        # TreatNoTestsAsError makes a run that discovers no test fail instead of passing with nothing run.
+        run: dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release -- RunConfiguration.TreatNoTestsAsError=true

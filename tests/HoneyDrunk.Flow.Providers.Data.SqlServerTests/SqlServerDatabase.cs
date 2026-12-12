@@ -57,7 +57,16 @@ internal sealed class SqlServerDatabase : IDisposable
         }
         catch
         {
-            this.Dispose();
+            // The deploy's own failure is the one the caller needs; a drop that fails too must not replace it.
+            try
+            {
+                this.Dispose();
+            }
+            catch (SqlException)
+            {
+                // The database is a throwaway with a unique name; the deploy's exception is rethrown below.
+            }
+
             throw;
         }
     }
