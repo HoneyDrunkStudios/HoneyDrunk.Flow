@@ -1,0 +1,48 @@
+# HoneyDrunk.Flow.Providers.Data
+
+A durable `IWorkflowState` over HoneyDrunk.Data's Entity Framework layer. Workflow instances survive a restart and are shared by every host that uses the same database. It gives the same answers as `HoneyDrunk.Flow.Providers.InMemory`: one shared contract test suite runs against both.
+
+The package holds no database driver. The host chooses the database:
+
+```csharp
+services.AddFlowDataProvider(options => options.UseSqlServer(connection, sql => sql.EnableRetryOnFailure()));
+services.AddHoneyDrunkFlow<DataWorkflowState>();
+```
+
+The two calls work in either order, and calling `AddFlowDataProvider` again changes nothing. `IWorkflowState` still resolves to the runtime's wrapper; this package registers only the provider behind it, as a singleton. The context and the entities are internal, so instances leave the package only through `IWorkflowState`.
+
+## The table
+
+One table in a schema of its own, `flow`: `flow.WorkflowInstance`, one row per instance (ADR-0024).
+
+| Column | Holds |
+|---|---|
+| `Id` | The host's instance id (the primary key) |
+| `WorkflowName`, `WorkflowVersion` | The definition the instance was started under |
+| `Status` | `running`, `waiting`, `paused`, `failing`, `cancelling`, `completed`, `failed` or `cancelled` |
+| `CurrentStep`, `CurrentStepName`, `Attempt`, `IsStepInFlight`, `Code` | Where the instance stands |
+| `InputJson` | The start's input, a JSON object, or null |
+| `StepsJson` | The completed steps in order: name, execution id, output, completed and compensated instants |
+| `CorrelationId`, `CausationId` | The start's identities |
+| `CreatedAt`, `ModifiedAt` | UTC instants; `ModifiedAt` is held at `CreatedAt` when a clock ran backward |
+| `Revision` | 1 on create, plus 1 on every save: the compare-and-set |
+
+The package ships no migrations. `Database.EnsureCreated()` is for tests only. The SQL Server table script ships in the package's `sql/` folder (packed from `Sql/` in this repository's source; nothing is added to your build). **The host deploys it**: copy the script unchanged into your database project. It holds the named key, the check constraints, the binary collations and the column descriptions, which the Entity Framework model leaves out so that the model stays provider-neutral.
+
+## What it guarantees
+
+- **One call, one statement.** A find is one query by key. A create is one insert. A save is one `UPDATE ... WHERE Id = @id AND Revision = @expected` that sets every mutable column and never loads the row first; it answers whether a row changed. A delete is one `DELETE` by key. A context is opened per call, nothing stays tracked, and every query is untracked.
+- **Taken ids and lost races answer false.** A create whose insert is refused answers `false` when the row with that id exists (it is read back by key, so the check is the same on every database); any other failure propagates, as a `DbUpdateException` that carries no entity. A save whose revision is no longer stored answers `false`. A save that changes the workflow name, the workflow version or the creation instant throws `ArgumentException`, as the in-memory provider does.
+- **Explicit encodings.** The status is stored through an explicit mapping of the eight words, and the completed steps through an explicit JSON mapping with fixed property names, so a rename in code cannot change stored data. An output is stored as the JSON object itself; instants are round-trip ISO 8601 in UTC. Stored text that is not the expected shape throws `InvalidOperationException` naming the column and never repeating the content. The steps text is bounded at 524,288 bytes in UTF-8.
+- **No payload in logs or exceptions.** The package has no logger and starts no activity (the runtime wraps it). A context configured with `EnableSensitiveDataLogging` is refused with `InvalidOperationException`, because Entity Framework would then write inputs and step outputs into logs. No message it makes carries an input or an output.
+
+## Notes for hosts
+
+- **One engine call per instance at a time is the host's duty.** A second call on the same instance loses the compare-and-set and throws `WorkflowConflictException`.
+- `AddFlowDataProvider` registers the context through `AddHoneyDrunkDataEntityFramework`, with HoneyDrunk.Data's correlation interceptor off. It never takes HoneyDrunk.Data's non-generic `IUnitOfWork` or `IUnitOfWorkFactory`: those stay with the host's own context, whichever is registered first.
+- An id outside the instance-id grammar is answered (`null` or `false`) without a query, so SQL Server's comparison, which ignores trailing spaces even under a binary collation, can never match it to a different stored id.
+- There is no list query: an instance is read by id only.
+
+## Tests
+
+`dotnet test HoneyDrunk.Flow.slnx -c Release` runs the shared state contract against this provider on SQLite and needs no database.
