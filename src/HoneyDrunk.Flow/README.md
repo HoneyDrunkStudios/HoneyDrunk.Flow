@@ -2,15 +2,18 @@
 
 The in-process workflow engine behind the Flow contracts (ADR-0024). A host hands it a workflow definition, a class that implements `IWorkflow`, and the engine runs the definition's steps in order. It saves the instance before every step, marked in flight, and again after it reports, so a process that exits mid-run leaves the instance where a later call can find it.
 
-This first slice runs the path where every step completes or asks to wait:
+This first slice runs steps in order, retries and compensates, and rests when a step waits:
 
 | Call | What it does |
 |---|---|
 | `StartAsync` | Creates the instance at step 0 and runs steps until one waits or the last completes. An id that exists is not started again: its snapshot is returned. |
 | `ResumeAsync` | Runs the waiting, paused or running step again with the host's signal, then the steps after it. A step the engine left in flight is told it was interrupted. A completed, failed or cancelled instance is returned unchanged. |
+| `PauseAsync` | A running or waiting instance becomes paused with the reason code, keeping its in-flight mark. A paused or finished instance is returned unchanged; a failing or cancelling one is `not_pausable`. |
+| `CancelAsync` | A running, waiting or paused instance becomes cancelling with the reason code, its completed steps are compensated in reverse order, and it ends cancelled. A finished or already cancelling instance is returned unchanged; a failing one is `not_resumable`. |
+| `CompensateAsync` | Continues the compensation walk of a failing or cancelling instance where it stopped, then ends it failed or cancelled. Any other instance is returned unchanged. |
 | `GetStatusAsync` | Returns the snapshot of an instance, or null. It needs no definition: the instance records the name of the step it rests on. |
 
-Retries, failure, compensation, pause and cancel are built next in this slice; until then `PauseAsync`, `CancelAsync` and `CompensateAsync` throw `NotImplementedException`, and so does a step that fails or throws.
+A step that fails, or throws (code `step_threw`), is executed again after its retry delay, at most `MaxAttempts` times per engine call; a resume starts a new budget while the stored attempt keeps counting. When the budget is spent the instance becomes failing with the step's code, its completed steps are compensated in reverse order, and it ends failed. The failing step has no record and is not compensated. A compensation that throws stops the walk and the instance stays failing or cancelling until `CompensateAsync` continues it.
 
 ## Rules the engine keeps
 

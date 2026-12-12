@@ -22,7 +22,7 @@ internal sealed class ScriptedStep : IWorkflowStep
     public StepRetry Retry { get; init; } = StepRetry.None;
 
     /// <inheritdoc />
-    public ICompensation? Compensation => null;
+    public ICompensation? Compensation { get; init; }
 
     /// <summary>Gets the contexts the step ran with, in order.</summary>
     public IReadOnlyList<StepContext> Contexts

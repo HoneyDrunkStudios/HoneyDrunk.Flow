@@ -21,6 +21,15 @@ internal static class FlowTelemetry
     /// <summary>The resume operation.</summary>
     public const string ResumeOperation = "resume";
 
+    /// <summary>The pause operation.</summary>
+    public const string PauseOperation = "pause";
+
+    /// <summary>The cancel operation.</summary>
+    public const string CancelOperation = "cancel";
+
+    /// <summary>The compensate operation.</summary>
+    public const string CompensateOperation = "compensate";
+
     /// <summary>The status operation.</summary>
     public const string StatusOperation = "status";
 

@@ -47,7 +47,7 @@ internal static class DefinitionCheck
     /// <param name="instance">The stored instance.</param>
     /// <exception cref="WorkflowRefusedException">
     /// The instance was started under another workflow name or version, is past the definition's steps, holds a number of
-    /// completed steps other than its position, or rests on a step the definition names otherwise
+    /// completed steps other than its position, completed a step the definition names otherwise at that position, or rests on a step the definition names otherwise
     /// (<see cref="FlowRefusals.DefinitionMismatch"/>).
     /// </exception>
     public static void AgainstInstance(IWorkflow workflow, WorkflowInstance instance)
@@ -85,6 +85,14 @@ internal static class DefinitionCheck
         if (instance.Steps.Count < instance.CurrentStep || (!completed && instance.Steps.Count != instance.CurrentStep))
         {
             return "the instance's completed steps do not match its position";
+        }
+
+        for (var index = 0; index < instance.Steps.Count; index++)
+        {
+            if (index >= steps.Count || !string.Equals(instance.Steps[index].Name, steps[index].Name, StringComparison.Ordinal))
+            {
+                return "a completed step is not the step the definition holds at its position";
+            }
         }
 
         return !completed && !string.Equals(instance.CurrentStepName, steps[instance.CurrentStep].Name, StringComparison.Ordinal)

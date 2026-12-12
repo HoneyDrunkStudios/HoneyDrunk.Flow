@@ -184,6 +184,7 @@ public sealed class ResumeTests
         var original = ScriptedWorkflow.Usual();
         original.Step("ship").Then(StepResult.Waiting("awaiting_courier"));
         await rig.Engine.StartAsync(original, EngineRig.StartOf());
+        var before = await rig.StoredAsync();
         var other = change switch
         {
             "another_version" => ScriptedWorkflow.Usual().Renamed("order-fulfilment", 2),
@@ -195,7 +196,10 @@ public sealed class ResumeTests
         var refusal = await Assert.ThrowsAsync<WorkflowRefusedException>(() => rig.Engine.ResumeAsync(other, "order:42", PaymentReceived));
 
         Assert.Equal(FlowRefusals.DefinitionMismatch, refusal.Code);
-        Assert.Equal(WorkflowStatus.Waiting, (await rig.StoredAsync()).Status);
+        var stored = await rig.StoredAsync();
+        Assert.Equal(WorkflowStatus.Waiting, stored.Status);
+        Assert.Equal(before.Revision, stored.Revision);
+        Assert.All(other.Steps.OfType<ScriptedStep>(), step => Assert.Empty(step.Contexts));
     }
 
     /// <summary>A step renamed since the instance was saved is a mismatch, though the position still exists.</summary>
