@@ -5,7 +5,7 @@ namespace HoneyDrunk.Flow.Abstractions;
 
 /// <summary>What a step reports when it returns.</summary>
 /// <param name="Outcome">Whether the step completed, waits for a signal or failed.</param>
-/// <param name="Output">A completed step's output: a JSON value of at most 4,000 characters, or null. A waiting or failed result carries none.</param>
+/// <param name="Output">A completed step's output: a JSON object of at most 4,000 characters, or null. A waiting or failed result carries none.</param>
 /// <param name="Code">The code a waiting or failed result carries: 1 to 64 characters of <c>a-z</c>, <c>0-9</c> or <c>_</c>. A completed result carries none.</param>
 public sealed record StepResult(StepOutcome Outcome, JsonElement? Output, string? Code)
 {

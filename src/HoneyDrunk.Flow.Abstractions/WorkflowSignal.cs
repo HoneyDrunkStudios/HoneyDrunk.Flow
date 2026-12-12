@@ -5,7 +5,7 @@ namespace HoneyDrunk.Flow.Abstractions;
 
 /// <summary>What a host sends to resume an instance.</summary>
 /// <param name="Name">The signal's name: 1 to 64 characters of <c>a-z</c>, <c>0-9</c>, <c>.</c>, <c>_</c>, <c>:</c> or <c>-</c>, starting with <c>a-z</c> or <c>0-9</c>.</param>
-/// <param name="Payload">The signal's payload: a JSON value of at most 4,000 characters, or null. The record keeps a copy.</param>
+/// <param name="Payload">The signal's payload: a JSON object of at most 4,000 characters, or null. The record keeps a copy.</param>
 public sealed record WorkflowSignal(string Name, JsonElement? Payload = null)
 {
     /// <summary>Gets the checked name.</summary>

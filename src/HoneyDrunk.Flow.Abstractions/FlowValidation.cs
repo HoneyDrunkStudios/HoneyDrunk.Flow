@@ -104,7 +104,7 @@ internal static partial class FlowValidation
             : throw new ArgumentException("An execution id must be 32 lower-case hexadecimal digits.", paramName);
     }
 
-    /// <summary>Copies an optional JSON value and checks that it holds at most 4,000 characters when serialized.</summary>
+    /// <summary>Copies an optional payload and checks that it is a JSON object holding at most 4,000 characters when serialized.</summary>
     /// <param name="value">The value, or null.</param>
     /// <param name="paramName">The parameter name for the exception.</param>
     /// <returns>A copy of the value that no longer depends on its source document, or null.</returns>
@@ -115,9 +115,9 @@ internal static partial class FlowValidation
             return null;
         }
 
-        if (element.ValueKind == JsonValueKind.Undefined)
+        if (element.ValueKind != JsonValueKind.Object)
         {
-            throw new ArgumentException("A payload must be a JSON value.", paramName);
+            throw new ArgumentException("A payload must be a JSON object.", paramName);
         }
 
         var copy = element.Clone();

@@ -15,7 +15,7 @@ public static class FlowLimits
     /// <summary>The most steps a definition may hold, and the highest step position an instance records.</summary>
     public const int MaxSteps = 32;
 
-    /// <summary>The longest input, step output or signal payload, in characters of serialized JSON.</summary>
+    /// <summary>The longest input, step output or signal payload, in characters of serialized JSON. Each is a JSON object.</summary>
     public const int MaxPayloadLength = 4_000;
 
     /// <summary>The longest correlation or causation id, in characters.</summary>

@@ -130,6 +130,43 @@ public sealed class RecordTests
         Assert.Equal("Output", Assert.ThrowsAny<ArgumentException>(() => new CompensationContext("order:42", "order-fulfilment", "reserve", Json(4_001), "payment_declined", "corr-1", null)).ParamName);
     }
 
+    /// <summary>An input, an output and a signal payload are JSON objects: anything else is refused.</summary>
+    /// <param name="json">The JSON text.</param>
+    /// <param name="accepted">Whether it is accepted.</param>
+    [Theory]
+    [InlineData("{}", true)]
+    [InlineData("{\"a\":1}", true)]
+    [InlineData("1", false)]
+    [InlineData("\"x\"", false)]
+    [InlineData("true", false)]
+    [InlineData("[1]", false)]
+    [InlineData("null", false)]
+    public void Payloads_are_JSON_objects(string json, bool accepted)
+    {
+        using var document = JsonDocument.Parse(json);
+        var value = document.RootElement;
+        var attempts = new (string param, Func<object> make)[]
+        {
+            ("Input", () => Start("order:42", value)),
+            ("Output", () => StepResult.Completed(value)),
+            ("Payload", () => new WorkflowSignal("approved", value)),
+        };
+
+        foreach (var (param, make) in attempts)
+        {
+            if (accepted)
+            {
+                Assert.NotNull(make());
+            }
+            else
+            {
+                var refused = Assert.ThrowsAny<ArgumentException>(make);
+                Assert.Equal(param, refused.ParamName);
+                Assert.DoesNotContain(json, refused.Message, StringComparison.Ordinal);
+            }
+        }
+    }
+
     /// <summary>A payload is a copy: disposing the document it came from does not change it.</summary>
     [Fact]
     public void Payloads_are_copied_on_the_way_in()
@@ -188,7 +225,7 @@ public sealed class RecordTests
         Assert.Equal(StepOutcome.Completed, completed.Outcome);
         Assert.Null(completed.Code);
         Assert.Null(completed.Output);
-        Assert.Equal(4, StepResult.Completed(Json(4)).Output!.Value.GetRawText().Length);
+        Assert.Equal(10, StepResult.Completed(Json(10)).Output!.Value.GetRawText().Length);
 
         var waiting = StepResult.Waiting("awaiting_payment");
         Assert.Equal(StepOutcome.Waiting, waiting.Outcome);
@@ -325,7 +362,7 @@ public sealed class RecordTests
 
     private static JsonElement Json(int rawLength)
     {
-        using var document = JsonDocument.Parse("\"" + new string('x', rawLength - 2) + "\"");
+        using var document = JsonDocument.Parse("{\"k\":\"" + new string('x', rawLength - 8) + "\"}");
         return document.RootElement.Clone();
     }
 

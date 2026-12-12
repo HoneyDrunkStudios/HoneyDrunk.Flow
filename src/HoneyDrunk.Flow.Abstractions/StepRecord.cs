@@ -6,7 +6,7 @@ namespace HoneyDrunk.Flow.Abstractions;
 /// <summary>One completed step of an instance, as the state keeps it.</summary>
 /// <param name="Name">The step's name.</param>
 /// <param name="ExecutionId">The id of the execution that completed: 32 lower-case hexadecimal digits.</param>
-/// <param name="Output">The step's output: a JSON value of at most 4,000 characters, or null. The record keeps a copy.</param>
+/// <param name="Output">The step's output: a JSON object of at most 4,000 characters, or null. The record keeps a copy.</param>
 /// <param name="CompletedAt">When the step completed.</param>
 /// <param name="CompensatedAt">When the step was compensated, or null while it has not been.</param>
 public sealed record StepRecord(string Name, string ExecutionId, JsonElement? Output, DateTimeOffset CompletedAt, DateTimeOffset? CompensatedAt)
