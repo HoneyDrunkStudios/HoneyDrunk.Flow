@@ -64,4 +64,4 @@ set HONEYDRUNK_FLOW_TEST_SQLSERVER=Server=(localdb)\FlowProviderTests;Integrated
 dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release
 ```
 
-The connection string must name no database: each test creates its own and drops it. The `SQL Server (Data provider)` workflow runs this lane on pull requests that touch the provider.
+The connection string must name no database: each test creates its own and drops it. The `SQL Server (Data provider)` workflow runs this lane on pull requests that touch the provider, and fails when it discovers no test (`-- RunConfiguration.TreatNoTestsAsError=true`).

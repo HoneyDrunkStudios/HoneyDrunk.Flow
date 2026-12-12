@@ -10,4 +10,8 @@ Contracts for HoneyDrunk workflows (ADR-0024). Downstream nodes compile against 
 
 Every record refuses out-of-bounds values in its constructor with an `ArgumentException` that names the parameter and never echoes the value. An input, a step output or a signal payload is a JSON object of at most 4,000 characters that nests at most 32 levels deep (`FlowLimits.MaxPayloadDepth`; the top-level object is level 1), and the record keeps a copy. No record prints one in `ToString()`.
 
+`WorkflowInstance.CurrentStepName` names the step at `CurrentStep` as last saved (null exactly when the instance is completed), so a status read needs no definition. A state provider saves with `TrySaveAsync(instance, expectedRevision)`: the instance carries the expected revision plus one, and the save stores it only when the stored revision is the expected one.
+
+The host makes one engine call per instance at a time. A second concurrent call loses the compare-and-set and gets `WorkflowConflictException`.
+
 This package references no other HoneyDrunk package. Correlation and causation travel as strings.
