@@ -10,7 +10,7 @@ namespace HoneyDrunk.Flow.Abstractions;
 /// <param name="Output">The output that step recorded, or null.</param>
 /// <param name="Code">The code that caused the compensation: the failure code or the cancellation reason.</param>
 /// <param name="CorrelationId">The correlation identity.</param>
-/// <param name="CausationId">The instance's causation id, or null.</param>
+/// <param name="CausationId">The execution id of the completed step to undo; the compensation walk always sets it.</param>
 public sealed record CompensationContext(string InstanceId, string WorkflowName, string StepName, JsonElement? Output, string Code, string CorrelationId, string? CausationId)
 {
     /// <summary>Gets the checked instance id.</summary>

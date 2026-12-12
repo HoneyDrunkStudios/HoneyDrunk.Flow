@@ -12,6 +12,6 @@ Every record refuses out-of-bounds values in its constructor with an `ArgumentEx
 
 `WorkflowInstance.CurrentStepName` names the step at `CurrentStep` as last saved (null exactly when the instance is completed), so a status read needs no definition. A state provider saves with `TrySaveAsync(instance, expectedRevision)`: the instance carries the expected revision plus one, and the save stores it only when the stored revision is the expected one.
 
-The host makes one engine call per instance at a time. A second concurrent call loses the compare-and-set and gets `WorkflowConflictException`.
+The host makes one engine call per instance at a time, pause and cancel included. The engine cannot tell a dead call from a live one, so a resume, pause or cancel on a `Running` instance takes it over; the call that saved last wins and the other gets `WorkflowConflictException` at its next save, after its step may have run.
 
 This package references no other HoneyDrunk package, and no package besides the build-only `HoneyDrunk.Standards` analyzers every package uses. Correlation and causation travel as strings.

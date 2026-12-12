@@ -12,10 +12,10 @@ Read the [shared engineering conventions](https://github.com/HoneyDrunkStudios/H
 
 | Package | Rule |
 |---|---|
-| `HoneyDrunk.Flow.Abstractions` | The contracts. References no HoneyDrunk package, and no package besides the build-only `HoneyDrunk.Standards` analyzers every package uses. Its surfaces (`IWorkflowEngine`, `IWorkflow`, `IWorkflowStep`, `ICompensation`, with the records and enums their members name) are frozen by the contract-shape test; a change needs a version bump. `IWorkflowState`, `WorkflowInstance` and `StepRecord` are a provider seam outside the frozen shape |
+| `HoneyDrunk.Flow.Abstractions` | The contracts. References no package a consumer restores; its one package reference is the build-only `HoneyDrunk.Standards` analyzers every package uses. Its surfaces (`IWorkflowEngine`, `IWorkflow`, `IWorkflowStep`, `ICompensation`, with the records and enums their members name) are frozen by the contract-shape test; a change needs a version bump. `IWorkflowState`, `WorkflowInstance` and `StepRecord` are a provider seam outside the frozen shape |
 | `HoneyDrunk.Flow` | The runtime. References `HoneyDrunk.Flow.Abstractions` and `HoneyDrunk.Kernel.Abstractions`, and no other package besides the build-only `HoneyDrunk.Standards` analyzers every package uses |
-| `HoneyDrunk.Flow.Providers.InMemory` | Test and local-development state. References Abstractions only |
-| `HoneyDrunk.Flow.Providers.Data` | Durable state. References Abstractions and `HoneyDrunk.Data.EntityFramework` (with EF Core); no database driver |
+| `HoneyDrunk.Flow.Providers.InMemory` | Test and local-development state. References Abstractions only, plus the build-only `HoneyDrunk.Standards` analyzers every package uses |
+| `HoneyDrunk.Flow.Providers.Data` | Durable state. References Abstractions and `HoneyDrunk.Data.EntityFramework` (with EF Core), plus the build-only `HoneyDrunk.Standards` analyzers every package uses; no database driver |
 
 The dependency table is binding. Providers reference Abstractions and, for Data, HoneyDrunk.Data. They never reference the runtime or a database driver. Downstream nodes reference `HoneyDrunk.Flow.Abstractions` only. The two providers compile `src/Shared/WorkflowStateRules.cs` into their own assemblies instead of exposing a public helper, and both run `tests/Shared/WorkflowStateContract.cs`.
 
@@ -42,7 +42,7 @@ The `SQL Server (Data provider)` workflow runs them on pull requests that touch 
 
 - No payload in a log, an activity, a telemetry tag or an exception message the node writes. An instance's input, a step's output and a signal's payload are payloads. Names, ids, codes, counts, outcomes and exception type names may appear. A record's `ToString()` never prints a payload.
 - A payload is a JSON object within the bounds in `FlowLimits`; a scalar or an array is refused, so every provider can store it.
-- One engine call per instance at a time is the host's duty. The engine holds no lock and no lease: a second concurrent call on an instance loses the compare-and-set on the stored revision and throws `WorkflowConflictException`. The engine retries nothing on that conflict.
+- One engine call per instance at a time is the host's duty, pause and cancel included. The engine holds no lock and no lease and cannot tell a dead call from a live one, so a resume, pause or cancel on a `Running` instance takes it over. When two calls overlap, the call that saved last wins and the other throws `WorkflowConflictException` at its next save, after its step may have run. The engine retries nothing on that conflict.
 - A save is a compare-and-set: the instance carries the expected revision plus one. A step is saved in flight before it runs, so a process that exits mid-step leaves an interrupted step the next resume reports through `StepContext.WasInterrupted`.
 - `WorkflowInstance.CurrentStepName` names the step at `CurrentStep` as last saved. A stored instance whose workflow name or version differs, that is past the definition's steps, whose current step or whose completed step records name another step than the definition does, is refused as `definition_mismatch`.
 - An argument error (a null, a malformed instance id or reason code) is thrown before any activity opens and logs nothing.

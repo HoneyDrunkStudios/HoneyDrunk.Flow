@@ -1,7 +1,7 @@
 namespace HoneyDrunk.Flow.Abstractions;
 
 /// <summary>
-/// The durable state a provider keeps for workflow instances (ADR-0024 D3, invariant 155). It finds,
+/// The durable state a provider keeps for workflow instances (ADR-0024 D3). It finds,
 /// creates, saves and deletes one <see cref="WorkflowInstance"/> by id; a save is a compare-and-set on the revision.
 /// </summary>
 public interface IWorkflowState

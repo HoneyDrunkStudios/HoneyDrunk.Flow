@@ -32,12 +32,18 @@ public sealed class ReadmeExampleTests
         var workflow = new OrderFulfilment();
 
         var resting = await engine.StartAsync(workflow, new WorkflowStart("order:42", null, "corr-1"));
+
+        // Not in the README: a resume with another signal name leaves the instance waiting.
+        var other = await engine.ResumeAsync(workflow, "order:42", new WorkflowSignal("unpause"));
         var done = await engine.ResumeAsync(workflow, "order:42", new WorkflowSignal("payment-received"));
 
         // The README's example ends here.
         Assert.Equal(WorkflowStatus.Waiting, resting.Status);
         Assert.Equal("charge", resting.CurrentStep);
         Assert.Equal("awaiting_payment", resting.Code);
+        Assert.Equal(WorkflowStatus.Waiting, other.Status);
+        Assert.Equal("charge", other.CurrentStep);
+        Assert.Equal("awaiting_payment", other.Code);
         Assert.Equal(WorkflowStatus.Completed, done.Status);
     }
 
@@ -82,6 +88,6 @@ public sealed class ReadmeExampleTests
         public ICompensation? Compensation => null;
 
         public Task<StepResult> ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
-            Task.FromResult(waitsFor is not null && context.Signal is null ? StepResult.Waiting(waitsFor) : StepResult.Completed());
+            Task.FromResult(waitsFor is not null && context.Signal?.Name != "payment-received" ? StepResult.Waiting(waitsFor) : StepResult.Completed());
     }
 }

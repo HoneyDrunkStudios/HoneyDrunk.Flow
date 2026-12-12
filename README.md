@@ -32,7 +32,7 @@ sealed class OrderStep(string name, string? waitsFor = null) : IWorkflowStep
     public StepRetry Retry => StepRetry.None;
     public ICompensation? Compensation => null;
     public Task<StepResult> ExecuteAsync(StepContext context, CancellationToken cancellationToken) =>
-        Task.FromResult(waitsFor is not null && context.Signal is null ? StepResult.Waiting(waitsFor) : StepResult.Completed());
+        Task.FromResult(waitsFor is not null && context.Signal?.Name != "payment-received" ? StepResult.Waiting(waitsFor) : StepResult.Completed());
 }
 // With the services of "Host composition" below registered, in-memory state included:
 var engine = scope.ServiceProvider.GetRequiredService<IWorkflowEngine>();
@@ -60,7 +60,7 @@ A host that runs outside an HTTP request (a job or worker) needs Kernel's scoped
 
 ## The host's duty: one engine call per instance at a time
 
-The engine is in-process and holds no lock and no lease. The host makes one engine call at a time for an instance. A second concurrent call on the same instance loses the compare-and-set on the stored revision and throws `WorkflowConflictException`; nothing is retried, and the step the losing call ran is seen later as interrupted. A step the engine started and never saw report is run again on the next resume, with `StepContext.WasInterrupted` set: only the step knows whether repeating its work is safe.
+The engine is in-process and holds no lock and no lease, and it cannot tell a call that died from one still running. So a resume, pause or cancel on a `Running` instance takes it over, even with a step in flight, and the host makes one engine call at a time for an instance, pause and cancel included. When two calls overlap anyway, the call that saved last keeps the instance and the other throws `WorkflowConflictException` at its next save, after its step may have run; nothing is retried, so a step can run twice. A step the engine started and never saw report is run again on the next resume, with `StepContext.WasInterrupted` set: only the step knows whether repeating its work is safe.
 
 ## Limits
 

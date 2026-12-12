@@ -34,7 +34,7 @@ CREATE TABLE [flow].[WorkflowInstance] (
     -- No step is next exactly when the instance is completed.
     CONSTRAINT [CK_WorkflowInstance_CurrentStepName] CHECK (([Status] = 'completed' AND [CurrentStepName] IS NULL) OR ([Status] <> 'completed' AND [CurrentStepName] IS NOT NULL)),
     CONSTRAINT [CK_WorkflowInstance_Attempt] CHECK ([Attempt] >= 0),
-    -- A step can be in flight only while the instance is running or paused (a pause lets the step in flight finish).
+    -- A step can be in flight only while the instance is running or paused. A pause keeps the mark of a step in flight, and the call that was running that step loses its next save.
     CONSTRAINT [CK_WorkflowInstance_InFlight] CHECK ([IsStepInFlight] = 0 OR [Status] IN ('running', 'paused')),
     -- A code is required for every status that waits on something or ends for a reason, and absent once completed.
     CONSTRAINT [CK_WorkflowInstance_Code] CHECK (
@@ -89,7 +89,7 @@ GO
 EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'The input the instance was started with, as the text of one JSON object of at most 4,000 characters. Null means the start gave no input. Host data.',
     @level0type = N'SCHEMA', @level0name = N'flow', @level1type = N'TABLE', @level1name = N'WorkflowInstance', @level2type = N'COLUMN', @level2name = N'InputJson';
 GO
-EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'The completed steps in order, as one JSON array: for each, its name, execution id, output, completed instant and compensated instant (UTC, ISO 8601). Empty array until a step completes. At most 1,048,576 bytes as stored, which is 524,288 UTF-16 characters. Host data.',
+EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'The completed steps in order, as one JSON array (JSON because it is a frozen record of completed steps, read and written whole and never filtered or joined): for each, its name, execution id, output, completed instant and compensated instant (UTC, ISO 8601). Empty array until a step completes. At most 1,048,576 bytes as stored, which is 524,288 UTF-16 characters. Host data.',
     @level0type = N'SCHEMA', @level0name = N'flow', @level1type = N'TABLE', @level1name = N'WorkflowInstance', @level2type = N'COLUMN', @level2name = N'StepsJson';
 GO
 EXECUTE sp_addextendedproperty @name = N'MS_Description', @value = N'The identity the start carried so work that belongs together can be traced across hosts: 1 to 128 characters with no control character, supplied by the host. It names no row of this database. Set once at the start.',

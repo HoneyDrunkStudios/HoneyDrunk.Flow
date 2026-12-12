@@ -8,8 +8,9 @@ namespace HoneyDrunk.Flow;
 /// <summary>
 /// The in-process engine (ADR-0024 D14). It runs a definition's steps in order, saves the instance before and
 /// after every step, rests when a step asks to wait and resumes on a host's signal. A host makes one engine call
-/// per instance at a time; a second call loses the compare-and-set and throws
-/// <see cref="WorkflowConflictException"/> (ADR-0024 D13).
+/// per instance at a time, pause and cancel included. The engine cannot tell a dead call from a live one, so a resume,
+/// pause or cancel on a running instance takes it over; the call that saved last wins and the other throws
+/// <see cref="WorkflowConflictException"/> at its next save, after its step may have run (ADR-0024 D13).
 /// </summary>
 internal sealed class WorkflowEngine : IWorkflowEngine
 {

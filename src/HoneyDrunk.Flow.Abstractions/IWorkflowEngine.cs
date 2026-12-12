@@ -2,7 +2,9 @@ namespace HoneyDrunk.Flow.Abstractions;
 
 /// <summary>
 /// Runs workflow definitions: starts, resumes, pauses, cancels and compensates instances, and reports
-/// where they stand. A host makes one call per instance at a time (ADR-0024 D14).
+/// where they stand. A host makes one call per instance at a time (ADR-0024 D14), pause and cancel included: the engine
+/// cannot tell a dead call from a live one, so a resume, pause or cancel on a running instance takes it over, and the
+/// call that saved last wins while the other throws <see cref="WorkflowConflictException"/> at its next save.
 /// </summary>
 public interface IWorkflowEngine
 {
@@ -28,7 +30,12 @@ public interface IWorkflowEngine
     /// <returns>The instance's standing.</returns>
     Task<WorkflowSnapshot> PauseAsync(string instanceId, string reasonCode, CancellationToken cancellationToken = default);
 
-    /// <summary>Cancels an instance and compensates its completed steps in reverse order.</summary>
+    /// <summary>
+    /// Cancels an instance and compensates its completed steps in reverse order. On an instance that is already cancelling
+    /// it continues the walk and keeps the reason code stored by the first cancel. The step in flight when the instance
+    /// is cancelled has no record and is not compensated: resume it first if its work must be undone, or have the step
+    /// undo its own partial work.
+    /// </summary>
     /// <param name="workflow">The definition the instance runs under.</param>
     /// <param name="instanceId">The instance id.</param>
     /// <param name="reasonCode">The code that says why: 1 to 64 characters of <c>a-z</c>, <c>0-9</c> or <c>_</c>.</param>

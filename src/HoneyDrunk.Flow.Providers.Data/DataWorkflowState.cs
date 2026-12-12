@@ -13,7 +13,8 @@ namespace HoneyDrunk.Flow.Providers.Data;
 /// <remarks>
 /// Register it with <c>AddFlowDataProvider</c> and compose it behind the HoneyDrunk.Flow runtime with
 /// <c>AddHoneyDrunkFlow&lt;DataWorkflowState&gt;</c>, in either order. One engine call per instance at a time is the
-/// host's duty: a second call loses the compare-and-set.
+/// host's duty, pause and cancel included: calls that overlap take the instance over from each other, the call that saved
+/// last wins, and the other loses the compare-and-set at its next save.
 /// </remarks>
 public sealed class DataWorkflowState : IWorkflowState
 {

@@ -240,12 +240,13 @@ public sealed class ResumeTests
     }
 
     /// <summary>
-    /// A second caller that resumes the same instance while the first call's step is running finishes it; the first
-    /// call then loses its save and throws, and the stored instance is the second caller's result.
+    /// A second caller that resumes the same instance while the first call's step is running takes it over and finishes
+    /// it (the step runs twice, the second time interrupted); the first call then loses its save at its next save and
+    /// throws, and the stored instance is the second caller's result. The engine cannot tell a dead call from a live one.
     /// </summary>
     /// <returns>A task.</returns>
     [Fact]
-    public async Task A_second_caller_loses_the_compare_and_set()
+    public async Task A_second_caller_that_overlaps_takes_the_instance_over_and_the_first_throws()
     {
         var rig = new EngineRig();
         var second = rig.NewEngine();
