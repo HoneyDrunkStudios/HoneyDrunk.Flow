@@ -230,6 +230,17 @@ public sealed class RecordTests
         Assert.Equal(32, instance.Steps.Count);
     }
 
+    /// <summary>The current step's name is a valid name, and it is null exactly when the instance is completed.</summary>
+    [Fact]
+    public void The_current_step_name_is_null_exactly_when_completed()
+    {
+        Assert.Equal("reserve", Instance("order:42").CurrentStepName);
+        Assert.Null(Instance("order:42", status: WorkflowStatus.Completed).CurrentStepName);
+        Assert.Equal("CurrentStepName", Assert.ThrowsAny<ArgumentException>(() => new WorkflowInstance("order:42", "order-fulfilment", 1, WorkflowStatus.Running, 0, null, 0, false, null, null, [], "corr-1", null, At, At, 1)).ParamName);
+        Assert.Equal("CurrentStepName", Assert.ThrowsAny<ArgumentException>(() => new WorkflowInstance("order:42", "order-fulfilment", 1, WorkflowStatus.Completed, 0, "reserve", 0, false, null, null, [], "corr-1", null, At, At, 1)).ParamName);
+        Assert.Equal("CurrentStepName", Assert.ThrowsAny<ArgumentException>(() => new WorkflowInstance("order:42", "order-fulfilment", 1, WorkflowStatus.Running, 0, "Reserve", 0, false, null, null, [], "corr-1", null, At, At, 1)).ParamName);
+    }
+
     /// <summary>A <c>with</c> expression is checked the same way as the constructor.</summary>
     [Fact]
     public void With_expressions_are_checked()
@@ -310,7 +321,7 @@ public sealed class RecordTests
         int attempt = 0,
         long revision = 1,
         WorkflowStatus status = WorkflowStatus.Running) =>
-        new(id, "order-fulfilment", version, status, currentStep, attempt, false, null, input, steps ?? [], "corr-1", null, At, At, revision);
+        new(id, "order-fulfilment", version, status, currentStep, status == WorkflowStatus.Completed ? null : "reserve", attempt, false, null, input, steps ?? [], "corr-1", null, At, At, revision);
 
     private static JsonElement Json(int rawLength)
     {

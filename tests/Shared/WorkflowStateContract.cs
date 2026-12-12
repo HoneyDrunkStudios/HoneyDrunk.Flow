@@ -205,6 +205,7 @@ public abstract class WorkflowStateContract
         Assert.Equal(expected.WorkflowVersion, actual.WorkflowVersion);
         Assert.Equal(expected.Status, actual.Status);
         Assert.Equal(expected.CurrentStep, actual.CurrentStep);
+        Assert.Equal(expected.CurrentStepName, actual.CurrentStepName);
         Assert.Equal(expected.Attempt, actual.Attempt);
         Assert.Equal(expected.IsStepInFlight, actual.IsStepInFlight);
         Assert.Equal(expected.Code, actual.Code);

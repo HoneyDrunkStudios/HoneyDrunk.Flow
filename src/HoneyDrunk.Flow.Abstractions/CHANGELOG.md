@@ -5,7 +5,7 @@
 ### Added
 
 - `IWorkflowEngine`, `IWorkflow`, `IWorkflowStep` and `ICompensation` (ADR-0024), with `WorkflowStart`, `WorkflowSignal`, `WorkflowSnapshot`, `StepRetry`, `StepResult`, `StepContext`, `CompensationContext`, the enums `WorkflowStatus` and `StepOutcome`, and the exceptions `WorkflowConflictException` and `WorkflowRefusedException`.
-- `IWorkflowState`, `WorkflowInstance` and `StepRecord`: the durable state a provider keeps, outside the frozen contract shape.
+- `IWorkflowState`, `WorkflowInstance` and `StepRecord`: the durable state a provider keeps, outside the frozen contract shape. `WorkflowInstance.CurrentStepName` names the step at `CurrentStep` as last saved (null exactly when completed), so a status read needs no definition.
 - `FlowLimits`: the bounds each record checks in its constructor. A refusal names the parameter and never echoes the value.
 - `FlowRefusals` and `FlowCodes`: the refusal and failure codes.
 - Record text (`ToString()`) carries ids, names, codes and counts only, never an input, an output or a payload.

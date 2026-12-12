@@ -12,6 +12,7 @@ namespace HoneyDrunk.Flow.Abstractions;
 /// <param name="WorkflowVersion">The version of that definition: 1 or more.</param>
 /// <param name="Status">The instance's status.</param>
 /// <param name="CurrentStep">The zero-based position of the step in flight or next: 0 to 32. It equals the step count when the instance is completed.</param>
+/// <param name="CurrentStepName">The name of the definition's step at <paramref name="CurrentStep"/> when the instance was last saved; null exactly when <paramref name="Status"/> is <see cref="WorkflowStatus.Completed"/>. It lets a caller that holds no definition name the step, and lets the engine see a renamed step.</param>
 /// <param name="Attempt">How many times the current step has been executed: 0 or more.</param>
 /// <param name="IsStepInFlight">True when the current step started and has not reported.</param>
 /// <param name="Code">What the instance waits for, why it was paused, cancelled or failed; null while it runs normally and when completed.</param>
@@ -28,6 +29,7 @@ public sealed record WorkflowInstance(
     int WorkflowVersion,
     WorkflowStatus Status,
     int CurrentStep,
+    string? CurrentStepName,
     int Attempt,
     bool IsStepInFlight,
     string? Code,
@@ -73,6 +75,13 @@ public sealed record WorkflowInstance(
         get;
         init => field = FlowValidation.Position(value, nameof(this.CurrentStep));
     } = FlowValidation.Position(CurrentStep, nameof(CurrentStep));
+
+    /// <summary>Gets the checked name of the current step: null exactly when the status is completed.</summary>
+    public string? CurrentStepName
+    {
+        get;
+        init => field = FlowValidation.NameOrNull(value, nameof(this.CurrentStepName));
+    } = FlowValidation.CurrentStepName(CurrentStepName, Status, nameof(CurrentStepName));
 
     /// <summary>Gets the checked attempt count.</summary>
     public int Attempt
@@ -128,5 +137,5 @@ public sealed record WorkflowInstance(
     public override string ToString() =>
         string.Create(
             CultureInfo.InvariantCulture,
-            $"WorkflowInstance {{ InstanceId = {this.InstanceId}, WorkflowName = {this.WorkflowName}, WorkflowVersion = {this.WorkflowVersion}, Status = {this.Status}, CurrentStep = {this.CurrentStep}, Attempt = {this.Attempt}, IsStepInFlight = {this.IsStepInFlight}, Code = {this.Code}, HasInput = {this.Input.HasValue}, CompletedSteps = {this.Steps.Count}, Revision = {this.Revision} }}");
+            $"WorkflowInstance {{ InstanceId = {this.InstanceId}, WorkflowName = {this.WorkflowName}, WorkflowVersion = {this.WorkflowVersion}, Status = {this.Status}, CurrentStep = {this.CurrentStep}, CurrentStepName = {this.CurrentStepName}, Attempt = {this.Attempt}, IsStepInFlight = {this.IsStepInFlight}, Code = {this.Code}, HasInput = {this.Input.HasValue}, CompletedSteps = {this.Steps.Count}, Revision = {this.Revision} }}");
 }

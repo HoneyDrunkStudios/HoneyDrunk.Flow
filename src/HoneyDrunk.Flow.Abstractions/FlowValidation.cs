@@ -40,6 +40,22 @@ internal static partial class FlowValidation
     /// <returns>The name, unchanged.</returns>
     internal static string? NameOrNull(string? name, string paramName) => name is null ? null : Name(name, paramName);
 
+    /// <summary>Checks the name of an instance's current step against its status: a name for every status but completed, none for completed.</summary>
+    /// <param name="name">The name, or null.</param>
+    /// <param name="status">The instance's status.</param>
+    /// <param name="paramName">The parameter name for the exception.</param>
+    /// <returns>The name, unchanged.</returns>
+    internal static string? CurrentStepName(string? name, WorkflowStatus status, string paramName)
+    {
+        var isCompleted = status == WorkflowStatus.Completed;
+        if (isCompleted != (name is null))
+        {
+            throw new ArgumentException("The current step's name is null exactly when the status is completed.", paramName);
+        }
+
+        return NameOrNull(name, paramName);
+    }
+
     /// <summary>Checks a code against <c>^[a-z0-9_]{1,64}$</c>.</summary>
     /// <param name="code">The code.</param>
     /// <param name="paramName">The parameter name for the exception.</param>

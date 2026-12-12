@@ -56,6 +56,7 @@ public static class TestInstances
             workflowVersion,
             status,
             (steps ?? []).Count,
+            status == WorkflowStatus.Completed ? null : "step" + (steps ?? []).Count.ToString(System.Globalization.CultureInfo.InvariantCulture),
             1,
             status == WorkflowStatus.Running,
             code,
