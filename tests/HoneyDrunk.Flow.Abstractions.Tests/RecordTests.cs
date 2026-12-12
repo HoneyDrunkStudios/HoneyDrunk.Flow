@@ -136,7 +136,10 @@ public sealed class RecordTests
     {
         var ok = Nested(32);
         var tooDeep = Nested(33);
-        var huge = NestedParsed(1_900);
+        var huge = DeepButShort(1_900);
+
+        // The payload fits the length limit, so only the depth rule can refuse it.
+        Assert.True(huge.GetRawText().Length <= 4_000);
 
         Assert.NotNull(Start("order:42", ok).Input);
         Assert.NotNull(StepResult.Completed(ok).Output);
@@ -146,7 +149,9 @@ public sealed class RecordTests
         Assert.Equal("Input", Assert.ThrowsAny<ArgumentException>(() => Start("order:42", tooDeep)).ParamName);
         Assert.Equal("Output", Assert.ThrowsAny<ArgumentException>(() => StepResult.Completed(tooDeep)).ParamName);
         Assert.Equal("Payload", Assert.ThrowsAny<ArgumentException>(() => new WorkflowSignal("approved", tooDeep)).ParamName);
-        Assert.Equal("Input", Assert.ThrowsAny<ArgumentException>(() => Start("order:42", huge)).ParamName);
+        var refusal = Assert.ThrowsAny<ArgumentException>(() => Start("order:42", huge));
+        Assert.Equal("Input", refusal.ParamName);
+        Assert.Contains("nest at most 32 levels", refusal.Message, StringComparison.Ordinal);
         Assert.Equal("Output", Assert.ThrowsAny<ArgumentException>(() => StepResult.Completed(huge)).ParamName);
         Assert.Equal("Payload", Assert.ThrowsAny<ArgumentException>(() => new WorkflowSignal("approved", huge)).ParamName);
     }
@@ -382,11 +387,17 @@ public sealed class RecordTests
         new(id, "order-fulfilment", version, status, currentStep, status == WorkflowStatus.Completed ? null : "reserve", attempt, false, null, input, steps ?? [], "corr-1", null, At, At, revision);
 
     // A payload of the given depth: the top-level object is level 1, so depth 1 is {"a":1}.
-    private static JsonElement Nested(int depth) => NestedParsed(depth);
-
-    private static JsonElement NestedParsed(int depth)
+    private static JsonElement Nested(int depth)
     {
         var text = string.Concat(Enumerable.Repeat("{\"a\":", depth - 1)) + "{}" + new string('}', depth - 1);
+        using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 4_000 });
+        return document.RootElement.Clone();
+    }
+
+    // An object holding arrays nested to the given depth: two characters a level, so about 1,900 levels fit in 4,000 characters.
+    private static JsonElement DeepButShort(int depth)
+    {
+        var text = "{\"a\":" + new string('[', depth - 1) + new string(']', depth - 1) + "}";
         using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 4_000 });
         return document.RootElement.Clone();
     }
