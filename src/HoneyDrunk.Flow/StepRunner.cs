@@ -10,10 +10,9 @@ namespace HoneyDrunk.Flow;
 /// </summary>
 /// <param name="state">The durable state of the instances.</param>
 /// <param name="time">The clock every timestamp, delay and execution id comes from.</param>
-internal sealed class StepRunner(IWorkflowState state, TimeProvider time)
+/// <param name="walk">The compensation walk that ends a failed instance.</param>
+internal sealed class StepRunner(IWorkflowState state, TimeProvider time, CompensationWalk walk)
 {
-    private readonly CompensationWalk walk = new(state, time);
-
     /// <summary>
     /// Runs from the instance's current step. Only the first step executed gets the interrupted flag; the signal goes to
     /// every execution of the first step (its retries included) and to no later step. The retry budget is this call's: a
@@ -77,6 +76,7 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time)
                         return await this.FailAsync(workflow, running, result.Code, cancellationToken);
                     }
 
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (step.Retry.Delay > TimeSpan.Zero)
                     {
                         await Task.Delay(step.Retry.Delay, time, cancellationToken);
@@ -113,7 +113,7 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time)
             running,
             running with { Status = WorkflowStatus.Failing, Code = code ?? FlowCodes.StepThrew, IsStepInFlight = false },
             cancellationToken);
-        return await this.walk.RunAsync(workflow, failing, WorkflowStatus.Failed, cancellationToken);
+        return await walk.RunAsync(workflow, failing, WorkflowStatus.Failed, cancellationToken);
     }
 
     /// <summary>Records the step's output, moves to the next step and saves; after the last step the instance is completed.</summary>

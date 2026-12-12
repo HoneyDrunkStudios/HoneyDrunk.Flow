@@ -1,4 +1,8 @@
 using HoneyDrunk.Flow.Abstractions;
+using HoneyDrunk.Kernel.Abstractions.Context;
+using HoneyDrunk.Kernel.Abstractions.Telemetry;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Diagnostics;
 using Xunit;
 
 namespace HoneyDrunk.Flow.Tests;
@@ -7,6 +11,7 @@ namespace HoneyDrunk.Flow.Tests;
 public sealed class RetryTests
 {
     private static readonly StepRetry ThreeTimesTenSeconds = new(3, TimeSpan.FromSeconds(10));
+    private static readonly TimeSpan Bound = TimeSpan.FromSeconds(10);
 
     /// <summary>A failing step runs up to its attempts, waiting its delay on the engine's clock between executions.</summary>
     /// <returns>A task.</returns>
@@ -16,6 +21,8 @@ public sealed class RetryTests
         var rig = new EngineRig();
         var workflow = new ScriptedWorkflow("order-fulfilment", 1, [new ScriptedStep("reserve"), new ScriptedStep("charge") { Retry = ThreeTimesTenSeconds }, new ScriptedStep("ship")]);
         var charge = workflow.Step("charge");
+        var clock = new TimerSignalTime(rig.Time);
+        var engine = rig.NewEngine(clock);
         var ranAt = new List<DateTimeOffset>();
         for (var i = 0; i < 3; i++)
         {
@@ -26,22 +33,14 @@ public sealed class RetryTests
             });
         }
 
-        var call = rig.Engine.StartAsync(workflow, EngineRig.StartOf());
-        var advanced = 0;
-        while (!call.IsCompleted)
+        var call = engine.StartAsync(workflow, EngineRig.StartOf());
+        for (var delay = 0; delay < ThreeTimesTenSeconds.MaxAttempts - 1; delay++)
         {
-            if (charge.Contexts.Count > advanced)
-            {
-                advanced++;
-                rig.Time.Advance(TimeSpan.FromSeconds(10));
-            }
-            else
-            {
-                await Task.Yield();
-            }
+            await clock.NextTimerAsync();
+            rig.Time.Advance(ThreeTimesTenSeconds.Delay);
         }
 
-        var snapshot = await call;
+        var snapshot = await call.WaitAsync(Bound);
 
         Assert.Equal(WorkflowStatus.Failed, snapshot.Status);
         Assert.Equal("card_declined", snapshot.Code);
@@ -109,20 +108,12 @@ public sealed class RetryTests
         var workflow = new ScriptedWorkflow("order-fulfilment", 1, [new ScriptedStep("reserve"), new ScriptedStep("charge") { Retry = ThreeTimesTenSeconds }, new ScriptedStep("ship")]);
         workflow.Step("charge").Then(StepResult.Failed("card_declined")).Then(StepResult.Completed(EngineRig.Json("{\"paid\":true}")));
 
-        var call = rig.Engine.StartAsync(workflow, EngineRig.StartOf());
-        while (!call.IsCompleted)
-        {
-            if (workflow.Step("charge").Contexts.Count == 1 && rig.Time.GetUtcNow() == EngineRig.Start)
-            {
-                rig.Time.Advance(TimeSpan.FromSeconds(10));
-            }
-            else
-            {
-                await Task.Yield();
-            }
-        }
+        var clock = new TimerSignalTime(rig.Time);
+        var call = rig.NewEngine(clock).StartAsync(workflow, EngineRig.StartOf());
+        await clock.NextTimerAsync();
+        rig.Time.Advance(ThreeTimesTenSeconds.Delay);
 
-        var snapshot = await call;
+        var snapshot = await call.WaitAsync(Bound);
 
         Assert.Equal(WorkflowStatus.Completed, snapshot.Status);
         Assert.Equal([1, 2], workflow.Step("charge").Contexts.Select(context => context.Attempt));
@@ -144,21 +135,68 @@ public sealed class RetryTests
         var workflow = new ScriptedWorkflow("order-fulfilment", 1, [new ScriptedStep("reserve"), new ScriptedStep("charge") { Retry = ThreeTimesTenSeconds }, new ScriptedStep("ship")]);
         workflow.Step("charge").Then(StepResult.Failed("card_declined"));
         using var source = new CancellationTokenSource();
-        var call = rig.Engine.StartAsync(workflow, EngineRig.StartOf(), source.Token);
-        while (workflow.Step("charge").Contexts.Count == 0)
-        {
-            await Task.Yield();
-        }
+        var clock = new TimerSignalTime(rig.Time);
+        var call = rig.NewEngine(clock).StartAsync(workflow, EngineRig.StartOf(), source.Token);
+        await clock.NextTimerAsync();
 
         var revision = (await rig.StoredAsync()).Revision;
         await source.CancelAsync();
 
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => call.WaitAsync(Bound));
         var stored = await rig.StoredAsync();
         Assert.Equal(WorkflowStatus.Running, stored.Status);
         Assert.True(stored.IsStepInFlight);
         Assert.Equal(1, stored.Attempt);
         Assert.Equal(revision, stored.Revision);
         Assert.Single(workflow.Step("charge").Contexts);
+    }
+
+    /// <summary>
+    /// A caller that cancels while a step fails with no retry delay stops the retry: the step is not executed again and is
+    /// left in flight, even over a state that does not look at the token.
+    /// </summary>
+    /// <returns>A task.</returns>
+    [Fact]
+    public async Task A_cancelled_caller_stops_a_zero_delay_retry()
+    {
+        var rig = new EngineRig();
+        var workflow = new ScriptedWorkflow("order-fulfilment", 1, [new ScriptedStep("reserve"), new ScriptedStep("charge") { Retry = new StepRetry(3, TimeSpan.Zero) }, new ScriptedStep("ship")]);
+        using var source = new CancellationTokenSource();
+        workflow.Step("charge")
+            .Then(async (_, _) =>
+            {
+                await source.CancelAsync();
+                return StepResult.Failed("card_declined");
+            })
+            .Then(StepResult.Failed("card_declined"))
+            .Then(StepResult.Failed("card_declined"));
+
+        var engine = new WorkflowEngine(new TokenBlindState(rig.State), rig.Time, new NoTelemetry(), NullLogger<WorkflowEngine>.Instance);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => engine.StartAsync(workflow, EngineRig.StartOf(), source.Token));
+
+        Assert.Single(workflow.Step("charge").Contexts);
+        var stored = await rig.StoredAsync();
+        Assert.Equal(WorkflowStatus.Running, stored.Status);
+        Assert.True(stored.IsStepInFlight);
+        Assert.Equal(1, stored.Attempt);
+    }
+
+    private sealed class TokenBlindState(IWorkflowState inner) : IWorkflowState
+    {
+        public Task<WorkflowInstance?> FindAsync(string instanceId, CancellationToken cancellationToken = default) => inner.FindAsync(instanceId, CancellationToken.None);
+
+        public Task<bool> TryCreateAsync(WorkflowInstance instance, CancellationToken cancellationToken = default) => inner.TryCreateAsync(instance, CancellationToken.None);
+
+        public Task<bool> TrySaveAsync(WorkflowInstance instance, long expectedRevision, CancellationToken cancellationToken = default) => inner.TrySaveAsync(instance, expectedRevision, CancellationToken.None);
+
+        public Task<bool> DeleteAsync(string instanceId, CancellationToken cancellationToken = default) => inner.DeleteAsync(instanceId, CancellationToken.None);
+    }
+
+    private sealed class NoTelemetry : ITelemetryActivityFactory
+    {
+        public Activity? Start(string name, IReadOnlyDictionary<string, object?>? additionalTags = null) => null;
+
+        public Activity? StartExplicit(string name, IGridContext gridContext, IOperationContext? operationContext = null, IReadOnlyDictionary<string, object?>? additionalTags = null) => null;
     }
 }

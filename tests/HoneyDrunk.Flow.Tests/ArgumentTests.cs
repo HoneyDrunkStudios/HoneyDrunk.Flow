@@ -22,14 +22,7 @@ public sealed class ArgumentTests
     [InlineData("space", "status")]
     public async Task A_malformed_instance_id_is_refused_without_echoing_it(string kind, string operation)
     {
-        var id = kind switch
-        {
-            "empty" => string.Empty,
-            "too_long" => new string('a', 129),
-            "control_character" => "order\u0007:42",
-            "space" => "order 42",
-            _ => throw new ArgumentOutOfRangeException(nameof(kind)),
-        };
+        var id = MalformedId(kind);
         var rig = new EngineRig();
         var spy = new SpyState();
         var logger = new CapturingLogger();
@@ -132,7 +125,7 @@ public sealed class ArgumentTests
     {
         "empty" => string.Empty,
         "too_long" => new string('a', 129),
-        "control_character" => "order:42",
+        "control_character" => "order\u0007:42",
         "space" => "order 42",
         _ => throw new ArgumentOutOfRangeException(nameof(kind)),
     };

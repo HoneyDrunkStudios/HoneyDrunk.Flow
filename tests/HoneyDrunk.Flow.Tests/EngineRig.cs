@@ -50,7 +50,12 @@ internal sealed class EngineRig
 
     /// <summary>Makes another engine over the same state and clock, as a second caller would hold.</summary>
     /// <returns>The engine.</returns>
-    public WorkflowEngine NewEngine() => new(this.State, this.Time, new NoActivityFactory(), NullLogger<WorkflowEngine>.Instance);
+    public WorkflowEngine NewEngine() => this.NewEngine(this.Time);
+
+    /// <summary>Makes another engine over the same state, with its own clock.</summary>
+    /// <param name="time">The clock the engine reads.</param>
+    /// <returns>The engine.</returns>
+    public WorkflowEngine NewEngine(TimeProvider time) => new(this.State, time, new NoActivityFactory(), NullLogger<WorkflowEngine>.Instance);
 
     /// <summary>Reads a stored instance that must exist.</summary>
     /// <param name="instanceId">The instance id.</param>

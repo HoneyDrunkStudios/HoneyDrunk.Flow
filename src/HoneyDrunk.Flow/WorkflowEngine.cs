@@ -10,18 +10,29 @@ namespace HoneyDrunk.Flow;
 /// per instance at a time; a second call loses the compare-and-set and throws
 /// <see cref="WorkflowConflictException"/> (ADR-0024 D13).
 /// </summary>
-/// <param name="state">The durable state of the instances.</param>
-/// <param name="time">The clock every timestamp and execution id comes from.</param>
-/// <param name="activities">The telemetry activity factory.</param>
-/// <param name="logger">The logger.</param>
-internal sealed class WorkflowEngine(IWorkflowState state, TimeProvider time, ITelemetryActivityFactory activities, ILogger<WorkflowEngine> logger) : IWorkflowEngine
+internal sealed class WorkflowEngine : IWorkflowEngine
 {
-    private readonly IWorkflowState state = state ?? throw new ArgumentNullException(nameof(state));
-    private readonly TimeProvider time = time ?? throw new ArgumentNullException(nameof(time));
-    private readonly ITelemetryActivityFactory activities = activities ?? throw new ArgumentNullException(nameof(activities));
-    private readonly ILogger<WorkflowEngine> logger = logger ?? throw new ArgumentNullException(nameof(logger));
-    private readonly StepRunner runner = new(state, time);
-    private readonly CompensationWalk walk = new(state, time);
+    private readonly IWorkflowState state;
+    private readonly TimeProvider time;
+    private readonly ITelemetryActivityFactory activities;
+    private readonly ILogger<WorkflowEngine> logger;
+    private readonly CompensationWalk walk;
+    private readonly StepRunner runner;
+
+    /// <summary>Initializes a new instance of the <see cref="WorkflowEngine"/> class.</summary>
+    /// <param name="state">The durable state of the instances.</param>
+    /// <param name="time">The clock every timestamp and execution id comes from.</param>
+    /// <param name="activities">The telemetry activity factory.</param>
+    /// <param name="logger">The logger.</param>
+    public WorkflowEngine(IWorkflowState state, TimeProvider time, ITelemetryActivityFactory activities, ILogger<WorkflowEngine> logger)
+    {
+        this.state = state ?? throw new ArgumentNullException(nameof(state));
+        this.time = time ?? throw new ArgumentNullException(nameof(time));
+        this.activities = activities ?? throw new ArgumentNullException(nameof(activities));
+        this.logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        this.walk = new CompensationWalk(state, time);
+        this.runner = new StepRunner(state, time, this.walk);
+    }
 
     /// <inheritdoc />
     public async Task<WorkflowSnapshot> StartAsync(IWorkflow workflow, WorkflowStart start, CancellationToken cancellationToken = default)
