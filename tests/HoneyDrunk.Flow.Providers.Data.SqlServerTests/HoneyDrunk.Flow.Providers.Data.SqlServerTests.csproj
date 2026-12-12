@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Runs the state contract on SQL Server with the shipped table scripts deployed. It needs a SQL
+    Server instance named by HONEYDRUNK_FLOW_TEST_SQLSERVER, so it is not in HoneyDrunk.Flow.slnx.
+  -->
+  <PropertyGroup><IsPackable>false</IsPackable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\HoneyDrunk.Flow.Providers.Data\HoneyDrunk.Flow.Providers.Data.csproj" />
+    <ProjectReference Include="..\..\src\HoneyDrunk.Flow\HoneyDrunk.Flow.csproj" />
+    <ProjectReference Include="..\..\src\HoneyDrunk.Flow.Abstractions\HoneyDrunk.Flow.Abstractions.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\*.cs" Link="Shared\%(Filename)%(Extension)" />
+    <None Include="..\..\src\HoneyDrunk.Flow.Providers.Data\Sql\*.sql" Link="Sql\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="HoneyDrunk.Standards" Version="0.4.4" PrivateAssets="all" />
+    <PackageReference Include="HoneyDrunk.Standards.Tests" Version="0.4.4" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.SqlServer" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="11.0.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging" Version="11.0.0" />
+  </ItemGroup>
+</Project>

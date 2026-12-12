@@ -1,0 +1,44 @@
+name: SQL Server (Data provider)
+
+# Deploys the table scripts the Data provider ships to a SQL Server LocalDB instance and runs the
+# state contract and the schema checks against them. The main solution's tests need no database.
+
+on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'global.json'
+      - 'Directory.Build.props'
+      - '.github/workflows/sqlserver.yml'
+      - 'src/HoneyDrunk.Flow/**'
+      - 'src/HoneyDrunk.Flow.Abstractions/**'
+      - 'src/HoneyDrunk.Flow.Providers.Data/**'
+      - 'src/Shared/**'
+      - 'tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests/**'
+      - 'tests/Shared/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sqlserver-contract:
+    name: State Contract on SQL Server
+    runs-on: windows-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+        with:
+          dotnet-version: 11.0.100
+      - name: Start a LocalDB instance
+        run: sqllocaldb create FlowProviderTests -s
+      - name: Run the state contract and schema checks on SQL Server
+        env:
+          HONEYDRUNK_FLOW_TEST_SQLSERVER: 'Server=(localdb)\FlowProviderTests;Integrated Security=true;Encrypt=false'
+        # TreatNoTestsAsError makes a run that discovers no test fail instead of passing with nothing run.
+        run: dotnet test tests/HoneyDrunk.Flow.Providers.Data.SqlServerTests -c Release -- RunConfiguration.TreatNoTestsAsError=true
