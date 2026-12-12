@@ -18,6 +18,12 @@ public static class FlowLimits
     /// <summary>The longest input, step output or signal payload, in characters of serialized JSON. Each is a JSON object.</summary>
     public const int MaxPayloadLength = 4_000;
 
+    /// <summary>
+    /// The deepest an input, step output or signal payload may nest. The top-level object is level 1:
+    /// <c>{"a":1}</c> is depth 1, and <c>{"a":{"b":1}}</c> and <c>{"a":[1]}</c> are depth 2.
+    /// </summary>
+    public const int MaxPayloadDepth = 32;
+
     /// <summary>The longest correlation or causation id, in characters.</summary>
     public const int MaxIdentityLength = 128;
 

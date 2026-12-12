@@ -121,9 +121,15 @@ internal static partial class FlowValidation
         }
 
         var copy = element.Clone();
-        return copy.GetRawText().Length <= FlowLimits.MaxPayloadLength
+        var raw = copy.GetRawText();
+        if (raw.Length > FlowLimits.MaxPayloadLength)
+        {
+            throw new ArgumentException("A payload must hold at most 4,000 characters when serialized.", paramName);
+        }
+
+        return NestsAtMost(raw, FlowLimits.MaxPayloadDepth)
             ? copy
-            : throw new ArgumentException("A payload must hold at most 4,000 characters when serialized.", paramName);
+            : throw new ArgumentException("A payload must nest at most 32 levels deep.", paramName);
     }
 
     /// <summary>Checks a step result's output against its outcome: only a completed result carries one.</summary>
@@ -242,6 +248,28 @@ internal static partial class FlowValidation
         }
 
         return new ReadOnlyDictionary<string, JsonElement?>(copy);
+    }
+
+    /// <summary>
+    /// Tells whether JSON text nests at most a number of levels. A reader whose depth limit is that number does the
+    /// counting, so a payload parsed under a raised limit (thousands of levels in 4,000 characters) is refused
+    /// without recursion.
+    /// </summary>
+    private static bool NestsAtMost(string json, int maxDepth)
+    {
+        var reader = new Utf8JsonReader(System.Text.Encoding.UTF8.GetBytes(json), new JsonReaderOptions { MaxDepth = maxDepth });
+        try
+        {
+            while (reader.Read())
+            {
+            }
+
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     [GeneratedRegex(@"\A[a-z0-9][a-z0-9._:-]{0,127}\z", RegexOptions.CultureInvariant)]

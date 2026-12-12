@@ -130,6 +130,27 @@ public sealed class RecordTests
         Assert.Equal("Output", Assert.ThrowsAny<ArgumentException>(() => new CompensationContext("order:42", "order-fulfilment", "reserve", Json(4_001), "payment_declined", "corr-1", null)).ParamName);
     }
 
+    /// <summary>An input, an output and a signal payload nest at most 32 levels deep, however the element was parsed.</summary>
+    [Fact]
+    public void Payloads_nest_at_most_32_levels()
+    {
+        var ok = Nested(32);
+        var tooDeep = Nested(33);
+        var huge = NestedParsed(1_900);
+
+        Assert.NotNull(Start("order:42", ok).Input);
+        Assert.NotNull(StepResult.Completed(ok).Output);
+        Assert.NotNull(new WorkflowSignal("approved", ok).Payload);
+        Assert.NotNull(new StepRecord("reserve", Execution, ok, At, null).Output);
+
+        Assert.Equal("Input", Assert.ThrowsAny<ArgumentException>(() => Start("order:42", tooDeep)).ParamName);
+        Assert.Equal("Output", Assert.ThrowsAny<ArgumentException>(() => StepResult.Completed(tooDeep)).ParamName);
+        Assert.Equal("Payload", Assert.ThrowsAny<ArgumentException>(() => new WorkflowSignal("approved", tooDeep)).ParamName);
+        Assert.Equal("Input", Assert.ThrowsAny<ArgumentException>(() => Start("order:42", huge)).ParamName);
+        Assert.Equal("Output", Assert.ThrowsAny<ArgumentException>(() => StepResult.Completed(huge)).ParamName);
+        Assert.Equal("Payload", Assert.ThrowsAny<ArgumentException>(() => new WorkflowSignal("approved", huge)).ParamName);
+    }
+
     /// <summary>An input, an output and a signal payload are JSON objects: anything else is refused.</summary>
     /// <param name="json">The JSON text.</param>
     /// <param name="accepted">Whether it is accepted.</param>
@@ -359,6 +380,16 @@ public sealed class RecordTests
         long revision = 1,
         WorkflowStatus status = WorkflowStatus.Running) =>
         new(id, "order-fulfilment", version, status, currentStep, status == WorkflowStatus.Completed ? null : "reserve", attempt, false, null, input, steps ?? [], "corr-1", null, At, At, revision);
+
+    // A payload of the given depth: the top-level object is level 1, so depth 1 is {"a":1}.
+    private static JsonElement Nested(int depth) => NestedParsed(depth);
+
+    private static JsonElement NestedParsed(int depth)
+    {
+        var text = string.Concat(Enumerable.Repeat("{\"a\":", depth - 1)) + "{}" + new string('}', depth - 1);
+        using var document = JsonDocument.Parse(text, new JsonDocumentOptions { MaxDepth = 4_000 });
+        return document.RootElement.Clone();
+    }
 
     private static JsonElement Json(int rawLength)
     {
