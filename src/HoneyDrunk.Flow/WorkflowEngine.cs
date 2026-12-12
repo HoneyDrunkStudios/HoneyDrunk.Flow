@@ -214,7 +214,8 @@ internal sealed class WorkflowEngine : IWorkflowEngine
                     await InstanceSave.SaveAsync(this.state, this.time, stored, stored with { Status = WorkflowStatus.Cancelling, Code = reasonCode, IsStepInFlight = false }, cancellationToken),
                     WorkflowStatus.Cancelled,
                     cancellationToken),
-            WorkflowStatus.Cancelling or WorkflowStatus.Completed or WorkflowStatus.Failed or WorkflowStatus.Cancelled => stored,
+            WorkflowStatus.Cancelling => await this.walk.RunAsync(workflow, stored, WorkflowStatus.Cancelled, cancellationToken),
+            WorkflowStatus.Completed or WorkflowStatus.Failed or WorkflowStatus.Cancelled => stored,
             _ => throw new InvalidOperationException("The stored instance has a status this engine does not know."),
         };
     }

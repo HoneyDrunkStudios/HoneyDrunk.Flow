@@ -21,13 +21,18 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
     /// Runs from the instance's current step. Only the first step executed gets the interrupted flag; the signal goes to
     /// every execution of the first step (its retries included) and to no later step. The retry budget is this call's: a
     /// step is executed at most <see cref="StepRetry.MaxAttempts"/> times, with <see cref="StepRetry.Delay"/> between
-    /// executions, while the stored attempt counts every execution.
+    /// executions, while the stored attempt counts every execution. A step that has reported (completed, waiting, or
+    /// failed with its retries used) has its outcome saved whatever the caller's token says, because the step's work is
+    /// already done; the call then ends cancelled before the next step starts or the instance is returned.
     /// </summary>
     /// <param name="workflow">The definition.</param>
     /// <param name="instance">The instance as stored.</param>
     /// <param name="signal">The signal for the first step, if any.</param>
     /// <param name="wasInterrupted">Whether the first step was left in flight.</param>
-    /// <param name="cancellationToken">The caller's cancellation; it propagates and nothing more is saved.</param>
+    /// <param name="cancellationToken">
+    /// The caller's cancellation; it propagates. It reaches the in-flight save, the retry delay and the step itself, but
+    /// not the save that records a reported outcome.
+    /// </param>
     /// <returns>The instance as last saved.</returns>
     public async Task<WorkflowInstance> RunAsync(IWorkflow workflow, WorkflowInstance instance, WorkflowSignal? signal, bool wasInterrupted, CancellationToken cancellationToken)
     {
@@ -57,7 +62,8 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
             switch (result.Outcome)
             {
                 case StepOutcome.Completed:
-                    instance = await this.CompleteStepAsync(workflow, running, context, result, cancellationToken);
+                    instance = await this.CompleteStepAsync(workflow, running, context, result);
+                    cancellationToken.ThrowIfCancellationRequested();
                     if (instance.Status == WorkflowStatus.Completed)
                     {
                         return instance;
@@ -68,12 +74,14 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
                     break;
 
                 case StepOutcome.Waiting:
-                    return await InstanceSave.SaveAsync(
+                    var waiting = await InstanceSave.SaveAsync(
                         state,
                         time,
                         running,
                         running with { Status = WorkflowStatus.Waiting, Code = result.Code, IsStepInFlight = false },
-                        cancellationToken);
+                        CancellationToken.None);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return waiting;
 
                 default:
                     if (executions >= step.Retry.MaxAttempts)
@@ -129,7 +137,10 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
         return new Executed(result, exceptionType);
     }
 
-    /// <summary>The failing step has no record and is not compensated: save Failing, walk the completed steps, end Failed.</summary>
+    /// <summary>
+    /// The failing step has no record and is not compensated: save Failing (whatever the caller's token says, as the step
+    /// has reported), stop there if the caller cancelled, otherwise walk the completed steps and end Failed.
+    /// </summary>
     private async Task<WorkflowInstance> FailAsync(IWorkflow workflow, WorkflowInstance running, string? code, CancellationToken cancellationToken)
     {
         var failing = await InstanceSave.SaveAsync(
@@ -137,12 +148,16 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
             time,
             running,
             running with { Status = WorkflowStatus.Failing, Code = code ?? FlowCodes.StepThrew, IsStepInFlight = false },
-            cancellationToken);
+            CancellationToken.None);
+        cancellationToken.ThrowIfCancellationRequested();
         return await walk.RunAsync(workflow, failing, WorkflowStatus.Failed, cancellationToken);
     }
 
-    /// <summary>Records the step's output, moves to the next step and saves; after the last step the instance is completed.</summary>
-    private Task<WorkflowInstance> CompleteStepAsync(IWorkflow workflow, WorkflowInstance running, StepContext context, StepResult result, CancellationToken cancellationToken)
+    /// <summary>
+    /// Records the step's output, moves to the next step and saves; after the last step the instance is completed. The
+    /// step has reported, so the save does not take the caller's token.
+    /// </summary>
+    private Task<WorkflowInstance> CompleteStepAsync(IWorkflow workflow, WorkflowInstance running, StepContext context, StepResult result)
     {
         var record = new StepRecord(context.StepName, context.ExecutionId, result.Output, time.GetUtcNow(), null);
         var next = running.CurrentStep + 1;
@@ -161,7 +176,7 @@ internal sealed class StepRunner(IWorkflowState state, TimeProvider time, Compen
                 IsStepInFlight = false,
                 Code = null,
             },
-            cancellationToken);
+            CancellationToken.None);
     }
 
     private StepContext ContextFor(WorkflowInstance running, WorkflowSignal? signal, bool wasInterrupted)

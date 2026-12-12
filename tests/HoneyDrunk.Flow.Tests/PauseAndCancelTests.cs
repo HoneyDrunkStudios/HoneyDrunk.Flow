@@ -238,27 +238,30 @@ public sealed class PauseAndCancelTests
         Assert.NotNull((await rig.StoredAsync()).Steps[0].CompensatedAt);
     }
 
-    /// <summary>A second cancel of an instance already cancelling changes nothing; the walk continues through compensate.</summary>
+    /// <summary>A second cancel of an instance already cancelling continues the walk and keeps the stored reason code.</summary>
     /// <returns>A task.</returns>
     [Fact]
-    public async Task Cancel_of_an_instance_already_cancelling_changes_nothing()
+    public async Task Cancelling_again_continues_the_walk_and_keeps_the_first_reason()
     {
         var rig = new EngineRig();
-        var flow = new CompensatingWorkflow("reserve");
-        flow.Workflow.Step("charge").Then(StepResult.Waiting("awaiting_payment"));
-        flow.Compensation("reserve").Throws = true;
+        var flow = new CompensatingWorkflow("reserve", "charge");
+        flow.Workflow.Step("ship").Then(StepResult.Waiting("awaiting_dispatch"));
+        flow.Compensation("charge").Throws = true;
         await rig.Engine.StartAsync(flow.Workflow, EngineRig.StartOf());
-        await rig.Engine.CancelAsync(flow.Workflow, "order:42", "customer_request");
-        var before = await rig.StoredAsync();
-        flow.Compensation("reserve").Throws = false;
+        var stopped = await rig.Engine.CancelAsync(flow.Workflow, "order:42", "customer_request");
+        Assert.Equal(WorkflowStatus.Cancelling, stopped.Status);
+        flow.Compensation("charge").Throws = false;
         rig.Time.Advance(TimeSpan.FromMinutes(1));
 
         var snapshot = await rig.Engine.CancelAsync(flow.Workflow, "order:42", "duplicate_order");
 
-        Assert.Equal(WorkflowStatus.Cancelling, snapshot.Status);
+        Assert.Equal(WorkflowStatus.Cancelled, snapshot.Status);
         Assert.Equal("customer_request", snapshot.Code);
-        Assert.Equal(before.ModifiedAt, snapshot.ModifiedAt);
-        Assert.Equal(["reserve"], flow.Journal);
-        Assert.Equal(before, await rig.StoredAsync());
+        Assert.Equal(["charge", "charge", "reserve"], flow.Journal);
+        Assert.Equal(["customer_request"], flow.Compensation("reserve").Contexts.Select(context => context.Code));
+        var stored = await rig.StoredAsync();
+        Assert.Equal(WorkflowStatus.Cancelled, stored.Status);
+        Assert.Equal("customer_request", stored.Code);
+        Assert.All(stored.Steps, step => Assert.NotNull(step.CompensatedAt));
     }
 }
