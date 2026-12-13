@@ -2,7 +2,7 @@
 
 The workflow node of the HoneyDrunk Grid (ADR-0024). It is a small in-process workflow engine: a host hands it a definition, an ordered list of steps, and the engine runs the steps one after another. It saves the instance before every step and again after it, rests when a step asks to wait, resumes on the host's signal, retries a failing step and compensates the completed steps in reverse order when the instance fails or is cancelled.
 
-Version 0.1.0 is the first slice. It is not published until the owner cuts a release.
+Version 0.1.1 is the first slice. It holds the same code as 0.1.0, whose release reached the package feed for `HoneyDrunk.Flow` only; use 0.1.1 of all four packages. It is not published until the owner cuts a release.
 
 ## Packages
 

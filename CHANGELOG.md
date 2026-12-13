@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-13
+
+### Changed
+
+- Republishes the first slice with no code change. The 0.1.0 release reached the package feed for `HoneyDrunk.Flow` only, so that package's 0.1.0 has no matching `HoneyDrunk.Flow.Abstractions`. Use 0.1.1 of all four packages.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added

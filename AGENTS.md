@@ -1,6 +1,6 @@
 # HoneyDrunk.Flow agent instructions
 
-HoneyDrunk.Flow is the workflow node of the Grid (ADR-0024): an in-process engine that runs a definition's steps in order, saves the instance before and after every step, rests when a step waits, resumes on the host's signal, retries and compensates. Read [README.md](README.md) and each package's README before editing; they describe what the code does now. Version 0.1.0 is not published until the owner cuts a release; an open PR is not merged behavior.
+HoneyDrunk.Flow is the workflow node of the Grid (ADR-0024): an in-process engine that runs a definition's steps in order, saves the instance before and after every step, rests when a step waits, resumes on the host's signal, retries and compensates. Read [README.md](README.md) and each package's README before editing; they describe what the code does now. Version 0.1.1 (the first slice; 0.1.0 reached the package feed for `HoneyDrunk.Flow` only and is not to be used) is not published until the owner cuts a release; an open PR is not merged behavior.
 
 This repository is public and names no consumer. Nothing written here (code, tests, documents, changelogs, commit messages, pull requests) names a project, service or decision record outside it. ADR-0024 is the only decision record cited. Test data and examples use neutral workflows (`order-fulfilment`, steps `reserve`, `charge` and `ship`, instance id `order:42`).
 
