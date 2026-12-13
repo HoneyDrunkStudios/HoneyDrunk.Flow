@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.1] - 2026-12-13
+
+### Changed
+
+- Republished with no code change. 0.1.0 of this package reached the package feed without a matching `HoneyDrunk.Flow.Abstractions` 0.1.0 and cannot be restored; use 0.1.1.
+
 ## [0.1.0] - 2026-12-12
 
 ### Added
